@@ -115,7 +115,6 @@
       "typeSeparator": "."
     }
   },
-  "nxCloudAccessToken": "ZDc5YjI3NDItNzg5OS00YWM4LWE4ODItZjAzNjFkOWUwNzE3fHJlYWQtd3JpdGU=",
   "useInferencePlugins": false,
   "defaultBase": "master"
 }
