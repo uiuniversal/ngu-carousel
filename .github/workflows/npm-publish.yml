@@ -31,6 +31,8 @@ jobs:
     publish-npm:
         needs: build
         runs-on: ubuntu-latest
+        env:
+            NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
         steps:
             - uses: actions/checkout@v4
             - name: Install pnpm
