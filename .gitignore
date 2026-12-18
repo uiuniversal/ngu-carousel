@@ -52,3 +52,5 @@ migrations.json
 
 .claude/worktrees
 .claude/settings.local.json
+# Storybook build lock
+storybook.lock
