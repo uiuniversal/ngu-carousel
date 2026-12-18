@@ -16,6 +16,11 @@
     position: relative;
     display: flex;
     height: 100%;
+    // Slide transitions are set inline from the `speed`/`easing` inputs;
+    // drop the movement entirely when the user asks for reduced motion.
+    @media (prefers-reduced-motion: reduce) {
+      transition: none !important;
+    }
   } // }
 }
 
@@ -61,8 +66,10 @@
       background: rgba(0, 0, 0, 0.55);
       padding: 4px;
       margin: 0 4px;
-      transition-timing-function: cubic-bezier(0.17, 0.67, 0.83, 0.67);
-      transition: 0.4s;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: 0.4s;
+        transition-timing-function: cubic-bezier(0.17, 0.67, 0.83, 0.67);
+      }
       &.active {
         background: #6b6b6b;
         transform: scale(1.8);

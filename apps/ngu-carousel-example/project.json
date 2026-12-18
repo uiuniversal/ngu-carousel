@@ -15,6 +15,7 @@
   "targets": {
     "build": {
       "executor": "@angular-devkit/build-angular:application",
+      "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/ngu-carousel-example",
         "index": "apps/ngu-carousel-example/src/index.html",
@@ -56,11 +57,12 @@
           "sourceMap": true,
           "namedChunks": true
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "serve": {
       "executor": "@angular-devkit/build-angular:dev-server",
+      "defaultConfiguration": "development",
+      "continuous": true,
       "configurations": {
         "production": {
           "buildTarget": "ngu-carousel-example:build:production"
@@ -69,8 +71,9 @@
           "buildTarget": "ngu-carousel-example:build:development"
         }
       },
-      "defaultConfiguration": "development",
-      "continuous": true
+      "readyWhen": {
+        "signal": true
+      }
     },
     "extract-i18n": {
       "executor": "@angular-devkit/build-angular:extract-i18n",
@@ -81,7 +84,7 @@
     "test": {
       "executor": "@angular-devkit/build-angular:karma",
       "options": {
-        "browser": "apps/ngu-carousel-example/src/test.ts",
+        "main": "apps/ngu-carousel-example/src/test.ts",
         "polyfills": [],
         "tsConfig": "apps/ngu-carousel-example/tsconfig.spec.json",
         "karmaConfig": "apps/ngu-carousel-example/karma.conf.js",
@@ -94,12 +97,6 @@
         "scripts": []
       }
     },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": {
-        "lintFilePatterns": ["{projectRoot}/**/*.ts", "{projectRoot}/**/*.html"]
-      }
-    },
     "generate-bundle": {
       "executor": "@ngx-builders/analyze:analyze",
       "options": {
@@ -109,6 +106,7 @@
     },
     "server": {
       "executor": "@angular-devkit/build-angular:server",
+      "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/ngu-carousel-example/server",
         "main": "apps/ngu-carousel-example/server.ts",
@@ -126,11 +124,12 @@
           "extractLicenses": false,
           "vendorChunk": true
         }
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "serve-ssr": {
       "executor": "@angular-devkit/build-angular:ssr-dev-server",
+      "defaultConfiguration": "development",
+      "continuous": true,
       "configurations": {
         "development": {
           "browserTarget": "ngu-carousel-example:build:development",
@@ -141,11 +140,13 @@
           "serverTarget": "ngu-carousel-example:server:production"
         }
       },
-      "defaultConfiguration": "development",
-      "continuous": true
+      "readyWhen": {
+        "signal": true
+      }
     },
     "prerender": {
       "executor": "@angular-devkit/build-angular:prerender",
+      "defaultConfiguration": "production",
       "options": {
         "routes": ["/"]
       },
@@ -158,8 +159,7 @@
           "browserTarget": "ngu-carousel-example:build:development",
           "serverTarget": "ngu-carousel-example:server:development"
         }
-      },
-      "defaultConfiguration": "production"
+      }
     }
   }
 }

@@ -5,7 +5,9 @@ import { Component } from '@angular/core';
   templateUrl: 'ngu-tile.component.html',
   styleUrls: ['ngu-tile.component.scss'],
   host: {
-    class: 'item'
+    class: 'item',
+    role: 'group',
+    'aria-roledescription': 'slide'
   }
 })
 export class NguTileComponent {}

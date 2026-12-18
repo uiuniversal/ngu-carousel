@@ -20,7 +20,11 @@
       "@ngu/carousel": ["libs/ngu/carousel/src/public-api"]
     },
     "useDefineForClassFields": false,
-    "rootDir": "."
+    "rootDir": ".",
+    "noUncheckedSideEffectImports": false,
+    "types": ["*"],
+    "esModuleInterop": false,
+    "ignoreDeprecations": "6.0"
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

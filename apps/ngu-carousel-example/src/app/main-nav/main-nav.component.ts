@@ -1,5 +1,5 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatIconButton, MatAnchor } from '@angular/material/button';
@@ -29,9 +29,9 @@ import { map } from 'rxjs';
   ]
 })
 export class MainNavComponent {
+  private breakpointObserver = inject(BreakpointObserver);
+
   isHandset = toSignal(
     this.breakpointObserver.observe(Breakpoints.Handset).pipe(map(result => result.matches))
   );
-
-  constructor(private breakpointObserver: BreakpointObserver) {}
 }
