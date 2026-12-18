@@ -33,7 +33,9 @@
           "apps/ngu-carousel-example/src/styles.scss"
         ],
         "scripts": [],
-        "allowedCommonJsDependencies": ["hammerjs"],
+        "allowedCommonJsDependencies": [
+          "hammerjs"
+        ],
         "server": "apps/ngu-carousel-example/src/main.server.ts",
         "outputMode": "static"
       },
@@ -84,26 +86,11 @@
       }
     },
     "test": {
-      "executor": "@angular/build:karma",
+      "executor": "@angular/build:unit-test",
       "options": {
-        "main": "apps/ngu-carousel-example/src/test.ts",
-        "polyfills": [],
         "tsConfig": "apps/ngu-carousel-example/tsconfig.spec.json",
-        "karmaConfig": "apps/ngu-carousel-example/karma.conf.js",
-        "inlineStyleLanguage": "scss",
-        "assets": [
-          "apps/ngu-carousel-example/src/favicon.ico",
-          "apps/ngu-carousel-example/src/assets"
-        ],
-        "styles": ["apps/ngu-carousel-example/src/styles.scss"],
-        "scripts": []
-      }
-    },
-    "generate-bundle": {
-      "executor": "@ngx-builders/analyze:analyze",
-      "options": {
-        "outputPath": "dist/apps/ngu-carousel-example",
-        "reportPath": "reports"
+        "runner": "vitest",
+        "buildTarget": "ngu-carousel-example:build:development"
       }
     }
   }

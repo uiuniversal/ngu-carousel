@@ -54,6 +54,7 @@ describe('NguCarousel', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(TestHostComponent);
+    fixture.autoDetectChanges();
     host = fixture.nativeElement;
     document.body.appendChild(host);
     await fixture.whenStable();

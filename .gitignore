@@ -54,3 +54,6 @@ migrations.json
 .claude/settings.local.json
 # Storybook build lock
 storybook.lock
+
+# Vitest attachments
+.vitest

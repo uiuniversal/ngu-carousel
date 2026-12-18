@@ -6,11 +6,12 @@
   "prefix": "ngu",
   "targets": {
     "build": {
-      "executor": "@nx/angular:package",
+      "executor": "@angular/build:library",
       "defaultConfiguration": "production",
+      "outputs": ["{options.outputPath}"],
       "options": {
-        "project": "libs/ngu/carousel/ng-package.json",
-        "tsConfig": "libs/ngu/carousel/tsconfig.lib.json"
+        "tsConfig": "libs/ngu/carousel/tsconfig.lib.json",
+        "outputPath": "dist/libs/ngu/carousel"
       },
       "configurations": {
         "production": {
@@ -20,12 +21,11 @@
       }
     },
     "test": {
-      "executor": "@angular/build:karma",
+      "executor": "@angular/build:unit-test",
       "options": {
-        "main": "libs/ngu/carousel/src/test.ts",
         "tsConfig": "libs/ngu/carousel/tsconfig.spec.json",
-        "karmaConfig": "libs/ngu/carousel/karma.conf.cjs",
-        "polyfills": ["zone.js", "zone.js/testing"]
+        "runner": "vitest",
+        "browsers": ["ChromiumHeadless"]
       }
     },
     "storybook": {

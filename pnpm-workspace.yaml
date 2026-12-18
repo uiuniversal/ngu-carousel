@@ -5,6 +5,8 @@ allowBuilds:
   lmdb: true
   msgpackr-extract: true
   nx: true
+minimumReleaseAgeExclude:
+  - playwright-core@1.66.1
 onlyBuiltDependencies:
   - '@parcel/watcher'
   - cypress
@@ -14,3 +16,8 @@ onlyBuiltDependencies:
   - nx
 overrides:
   browserslist: ^4.29.6
+  css-what@<8.1.0: ^8.1.0
+  http-proxy-middleware@>=4.0.0 <4.2.2: ^4.2.2
+  minimatch@>=9.0.0 <11.0.10: ^11.0.10
+  terser@<5.51.3: ^5.51.3
+  webpack-dev-middleware@<7.4.6: ^7.4.6

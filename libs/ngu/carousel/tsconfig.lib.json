@@ -10,7 +10,6 @@
     "moduleResolution": "bundler"
   },
   "exclude": [
-    "src/test.ts",
     "**/*.spec.ts",
     "cypress/**/*",
     "cypress.config.ts",
