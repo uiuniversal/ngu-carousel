@@ -14,7 +14,7 @@
   },
   "targets": {
     "build": {
-      "executor": "@angular-devkit/build-angular:application",
+      "executor": "@angular/build:application",
       "defaultConfiguration": "production",
       "options": {
         "outputPath": "dist/apps/ngu-carousel-example",
@@ -26,14 +26,16 @@
         "assets": [
           "apps/ngu-carousel-example/src/favicon.ico",
           "apps/ngu-carousel-example/src/assets",
-          "apps/ngu-carousel-example/src/src/_redirects"
+          "apps/ngu-carousel-example/src/_redirects"
         ],
         "styles": [
           "./node_modules/@angular/material/prebuilt-themes/indigo-pink.css",
           "apps/ngu-carousel-example/src/styles.scss"
         ],
         "scripts": [],
-        "allowedCommonJsDependencies": ["hammerjs"]
+        "allowedCommonJsDependencies": ["hammerjs"],
+        "server": "apps/ngu-carousel-example/src/main.server.ts",
+        "outputMode": "static"
       },
       "configurations": {
         "production": {
@@ -60,7 +62,7 @@
       }
     },
     "serve": {
-      "executor": "@angular-devkit/build-angular:dev-server",
+      "executor": "@angular/build:dev-server",
       "defaultConfiguration": "development",
       "continuous": true,
       "configurations": {
@@ -76,13 +78,13 @@
       }
     },
     "extract-i18n": {
-      "executor": "@angular-devkit/build-angular:extract-i18n",
+      "executor": "@angular/build:extract-i18n",
       "options": {
         "buildTarget": "ngu-carousel-example:build"
       }
     },
     "test": {
-      "executor": "@angular-devkit/build-angular:karma",
+      "executor": "@angular/build:karma",
       "options": {
         "main": "apps/ngu-carousel-example/src/test.ts",
         "polyfills": [],
@@ -102,63 +104,6 @@
       "options": {
         "outputPath": "dist/apps/ngu-carousel-example",
         "reportPath": "reports"
-      }
-    },
-    "server": {
-      "executor": "@angular-devkit/build-angular:server",
-      "defaultConfiguration": "production",
-      "options": {
-        "outputPath": "dist/apps/ngu-carousel-example/server",
-        "main": "apps/ngu-carousel-example/server.ts",
-        "tsConfig": "apps/ngu-carousel-example/tsconfig.server.json",
-        "inlineStyleLanguage": "scss"
-      },
-      "configurations": {
-        "production": {
-          "outputHashing": "media"
-        },
-        "development": {
-          "buildOptimizer": false,
-          "optimization": false,
-          "sourceMap": true,
-          "extractLicenses": false,
-          "vendorChunk": true
-        }
-      }
-    },
-    "serve-ssr": {
-      "executor": "@angular-devkit/build-angular:ssr-dev-server",
-      "defaultConfiguration": "development",
-      "continuous": true,
-      "configurations": {
-        "development": {
-          "browserTarget": "ngu-carousel-example:build:development",
-          "serverTarget": "ngu-carousel-example:server:development"
-        },
-        "production": {
-          "browserTarget": "ngu-carousel-example:build:production",
-          "serverTarget": "ngu-carousel-example:server:production"
-        }
-      },
-      "readyWhen": {
-        "signal": true
-      }
-    },
-    "prerender": {
-      "executor": "@angular-devkit/build-angular:prerender",
-      "defaultConfiguration": "production",
-      "options": {
-        "routes": ["/"]
-      },
-      "configurations": {
-        "production": {
-          "browserTarget": "ngu-carousel-example:build:production",
-          "serverTarget": "ngu-carousel-example:server:production"
-        },
-        "development": {
-          "browserTarget": "ngu-carousel-example:build:development",
-          "serverTarget": "ngu-carousel-example:server:development"
-        }
       }
     }
   }

@@ -20,7 +20,7 @@
       }
     },
     "test": {
-      "executor": "@angular-devkit/build-angular:karma",
+      "executor": "@angular/build:karma",
       "options": {
         "main": "libs/ngu/carousel/src/test.ts",
         "tsConfig": "libs/ngu/carousel/tsconfig.spec.json",

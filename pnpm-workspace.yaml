@@ -12,3 +12,5 @@ onlyBuiltDependencies:
   - lmdb
   - msgpackr-extract
   - nx
+overrides:
+  browserslist: ^4.29.6
