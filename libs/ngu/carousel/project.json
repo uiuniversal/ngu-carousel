@@ -25,7 +25,8 @@
       "options": {
         "tsConfig": "libs/ngu/carousel/tsconfig.spec.json",
         "runner": "vitest",
-        "browsers": ["ChromiumHeadless"]
+        "browsers": ["ChromiumHeadless"],
+        "polyfills": []
       }
     },
     "storybook": {

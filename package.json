@@ -31,8 +31,7 @@
     "@nx/angular": "24.1.1",
     "hammerjs": "2.0.8",
     "rxjs": "7.8.1",
-    "tslib": "2.6.2",
-    "zone.js": "0.16.4"
+    "tslib": "2.6.2"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "22.3.2",

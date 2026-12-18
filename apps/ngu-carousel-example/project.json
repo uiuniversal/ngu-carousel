@@ -33,9 +33,7 @@
           "apps/ngu-carousel-example/src/styles.scss"
         ],
         "scripts": [],
-        "allowedCommonJsDependencies": [
-          "hammerjs"
-        ],
+        "allowedCommonJsDependencies": ["hammerjs"],
         "server": "apps/ngu-carousel-example/src/main.server.ts",
         "outputMode": "static"
       },
