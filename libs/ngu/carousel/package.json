@@ -1,6 +1,6 @@
 {
   "name": "@ngu/carousel",
-  "version": "21.0.0",
+  "version": "21.0.1",
   "type": "module",
   "peerDependencies": {
     "@angular/common": "^21.1.0",
