@@ -13,6 +13,9 @@
     "format:check": "nx format:check"
   },
   "private": false,
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
   "dependencies": {
     "@angular/animations": "22.3.4",
     "@angular/cdk": "22.3.4",

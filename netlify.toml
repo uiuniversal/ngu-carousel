@@ -1,0 +1,4 @@
+# Angular 22 needs Node ^22.22.3 || ^24.15.0 || >=26. This overrides the
+# NODE_VERSION set in the Netlify UI, which is too old for the build.
+[build.environment]
+  NODE_VERSION = "24"
