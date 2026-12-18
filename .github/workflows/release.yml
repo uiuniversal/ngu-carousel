@@ -1,0 +1,84 @@
+# Publishes @ngu/carousel to npm when a GitHub release is published.
+#
+# Uses npm trusted publishing (OIDC): no NPM_TOKEN secret is needed, and npm
+# attaches a provenance attestation automatically. One-time setup on npmjs.com:
+#   Package @ngu/carousel → Settings → Trusted Publisher → GitHub Actions
+#     Organization or user: uiuniversal
+#     Repository:           ngu-carousel
+#     Workflow filename:    release.yml
+#
+# To release:
+#   1. Bump "version" in libs/ngu/carousel/package.json and merge to master.
+#   2. Create a GitHub release whose tag is that version (e.g. 21.0.1 or v21.0.1).
+#      Mark it as a pre-release to publish under the "next" dist-tag.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Build and run npm publish --dry-run without publishing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write # Required for npm trusted publishing (OIDC)
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
+      LIB_DIR: libs/ngu/carousel
+      DIST_DIR: dist/libs/ngu/carousel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm >= 11.5.1
+      - name: Update npm
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check release tag matches package version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./$LIB_DIR/package.json').version")
+          if [ "${TAG#v}" != "$PKG_VERSION" ]; then
+            echo "::error::Release tag $TAG does not match $LIB_DIR/package.json version $PKG_VERSION"
+            exit 1
+          fi
+
+      - name: Build
+        run: pnpm exec nx build @ngu/carousel --configuration=production
+        env:
+          CI: true
+
+      - name: Publish to npm
+        working-directory: ${{ env.DIST_DIR }}
+        env:
+          DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run && '--dry-run' || '' }}
+        run: npm publish --access public --tag "$DIST_TAG" $DRY_RUN
