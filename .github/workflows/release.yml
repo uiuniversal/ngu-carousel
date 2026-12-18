@@ -1,7 +1,9 @@
-# Publishes @ngu/carousel to npm when a GitHub release is published.
+# Stages @ngu/carousel on npm when a GitHub release is published.
 #
-# Uses npm trusted publishing (OIDC): no NPM_TOKEN secret is needed, and npm
-# attaches a provenance attestation automatically. One-time setup on npmjs.com:
+# Uses npm trusted publishing (OIDC) with staged publishing: no NPM_TOKEN secret
+# is needed, npm attaches a provenance attestation automatically, and CI can only
+# stage the package. A maintainer approves it with 2FA before it goes live.
+# One-time setup on npmjs.com (allowed actions: npm stage publish):
 #   Package @ngu/carousel → Settings → Trusted Publisher → GitHub Actions
 #     Organization or user: uiuniversal
 #     Repository:           ngu-carousel
@@ -11,6 +13,9 @@
 #   1. Bump "version" in libs/ngu/carousel/package.json and merge to master.
 #   2. Create a GitHub release whose tag is that version (e.g. 21.0.1 or v21.0.1).
 #      Mark it as a pre-release to publish under the "next" dist-tag.
+#   3. Approve the staged version on npmjs.com, or run:
+#        npm stage list @ngu/carousel
+#        npm stage approve <stage-id>
 
 name: Release
 
@@ -20,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       dry-run:
-        description: 'Build and run npm publish --dry-run without publishing'
+        description: 'Build and run npm stage publish --dry-run without staging'
         type: boolean
         default: true
 
@@ -76,9 +81,21 @@ jobs:
         env:
           CI: true
 
-      - name: Publish to npm
+      - name: Stage on npm
         working-directory: ${{ env.DIST_DIR }}
         env:
           DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run && '--dry-run' || '' }}
-        run: npm publish --access public --tag "$DIST_TAG" $DRY_RUN
+        run: |
+          set -o pipefail
+          LOG="$RUNNER_TEMP/stage.log"
+          npm stage publish --access public --tag "$DIST_TAG" $DRY_RUN 2>&1 | tee "$LOG"
+          {
+            echo "### @ngu/carousel staged on npm"
+            echo
+            echo 'Approve it on npmjs.com, or run `npm stage list @ngu/carousel` and `npm stage approve <stage-id>`.'
+            echo
+            echo '```'
+            tail -5 "$LOG"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
