@@ -109,6 +109,11 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   private _carouselCssNode: HTMLStyleElement;
 
+  /** `<style>` element holding the item sizing rules; rewritten when the config changes. */
+  private _carouselSizeNode: HTMLStyleElement | null = null;
+
+  private _initialized = false;
+
   private _dataDiffer: IterableDiffer<T>;
 
   private _styleid: string;
@@ -151,7 +156,18 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
           this._setupWindowResizeListener();
           this._onWindowScrolling();
         }
+        this._initialized = true;
       }
+    });
+
+    // Re-apply the layout when a new config object is passed to `inputs`.
+    effect(() => {
+      this.inputs();
+      untracked(() => {
+        if (this._initialized) {
+          this._onConfigChange();
+        }
+      });
     });
 
     effect(() => {
@@ -297,6 +313,17 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       inputs.point && typeof inputs.point.visible !== 'undefined' ? inputs.point.visible : true;
 
     this._carouselSize();
+  }
+
+  /** Recompute sizing, pagination and the current position for a new config. */
+  private _onConfigChange() {
+    this._inputValidation();
+    const maxSlide = Math.max(Array.from(this.dataSource()).length - this.items, 0);
+    this.currentSlide = Math.min(this.currentSlide, maxSlide);
+    this._setStyle(this._nguItemsContainer().nativeElement, 'transition', '');
+    this._transformStyle(this.currentSlide);
+    this._carouselPoint();
+    this._cdr.markForCheck();
   }
 
   ngOnDestroy() {
@@ -526,7 +553,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   /** set the style of the carousel based the inputs data */
   private _carouselSize(): void {
     const inputs = this.inputs();
-    this.token = this._generateID();
+    this.token ||= this._generateID();
     let dism = '';
     this._styleid = `.${this.token} > .ngucarousel > .ngu-container > .ngu-touch-container > .ngucarousel-items`;
 
@@ -608,7 +635,11 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     this.RTL &&
       !this.vertical.enabled &&
       this._renderer.addClass(this._host.nativeElement, 'ngurtl');
-    this._createStyleElem(`${dism} ${itemStyle}`);
+    if (this._carouselSizeNode) {
+      this._carouselSizeNode.textContent = `${dism} ${itemStyle}`;
+    } else {
+      this._carouselSizeNode = this._createStyleElem(`${dism} ${itemStyle}`);
+    }
     this._storeCarouselData();
   }
 
