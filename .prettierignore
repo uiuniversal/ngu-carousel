@@ -8,3 +8,4 @@ package.json
 
 
 .nx/self-healing
+pnpm-lock.yaml
