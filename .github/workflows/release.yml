@@ -8,12 +8,18 @@
 #     Organization or user: uiuniversal
 #     Repository:           ngu-carousel
 #     Workflow filename:    release.yml
+#     Environment name:     npm-release
+#
+# The job runs in the "npm-release" GitHub environment, which only
+# @santoshyadavdev can approve. Nothing is built or staged until they approve
+# the run, and the staged package still needs an npm owner's 2FA approval.
 #
 # To release:
 #   1. Bump "version" in libs/ngu/carousel/package.json and merge to master.
 #   2. Create a GitHub release whose tag is that version (e.g. 21.0.1 or v21.0.1).
 #      Mark it as a pre-release to publish under the "next" dist-tag.
-#   3. Approve the staged version on npmjs.com, or run:
+#   3. Approve the "npm-release" deployment on the workflow run.
+#   4. Approve the staged version on npmjs.com, or run:
 #        npm stage list @ngu/carousel
 #        npm stage approve <stage-id>
 
@@ -40,6 +46,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: npm-release
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
       LIB_DIR: libs/ngu/carousel
