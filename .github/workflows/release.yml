@@ -69,8 +69,10 @@ jobs:
       - name: Update npm
         run: npm install -g npm@latest
 
+      # No dependency install scripts in the job that holds release credentials:
+      # the library build does not need them.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Check release tag matches package version
         if: github.event_name == 'release'
