@@ -6,7 +6,7 @@
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 
-[![All Contributors](https://img.shields.io/badge/all_contributors-21-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-29-orange.svg?style=flat-square)](#contributors)
 
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
@@ -854,7 +854,7 @@ export class Sample implements OnInit {
 
 [MIT](LICENSE) license.
 
-## Contributors ✨
+## Contributors
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
 
@@ -873,7 +873,7 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="14.28%"><a href="https://www.stockopedia.com/"><img src="https://avatars1.githubusercontent.com/u/412672?v=4?s=100" width="100px;" alt="Euan Goddard"/><br /><sub><b>Euan Goddard</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=euangoddard" title="Code">💻</a></td>
     </tr>
     <tr>
-      <td align="center" valign="top" width="14.28%"><a href="https://www.santoshyadav.dev"><img src="https://avatars3.githubusercontent.com/u/11923975?v=4?s=100" width="100px;" alt="Santosh Yadav"/><br /><sub><b>Santosh Yadav</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=santoshyadav198613" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.santoshyadav.dev"><img src="https://avatars3.githubusercontent.com/u/11923975?v=4?s=100" width="100px;" alt="Santosh Yadav"/><br /><sub><b>Santosh Yadav</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=santoshyadavdev" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="http://tiagomagalha.es"><img src="https://avatars1.githubusercontent.com/u/5302040?v=4?s=100" width="100px;" alt="Tiago Magalhães"/><br /><sub><b>Tiago Magalhães</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=tiagomsmagalhaes" title="Documentation">📖</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://samvloeberghs.be"><img src="https://avatars3.githubusercontent.com/u/231618?v=4?s=100" width="100px;" alt="Sam Vloeberghs"/><br /><sub><b>Sam Vloeberghs</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=samvloeberghs" title="Documentation">📖</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/rat-matheson"><img src="https://avatars0.githubusercontent.com/u/61026434?v=4?s=100" width="100px;" alt="rat-matheson"/><br /><sub><b>rat-matheson</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=rat-matheson" title="Code">💻</a></td>
@@ -889,6 +889,18 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/jonplata"><img src="https://avatars.githubusercontent.com/u/14810139?v=4?s=100" width="100px;" alt="Jonatan Plata"/><br /><sub><b>Jonatan Plata</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=jonplata" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/felipeyukio182"><img src="https://avatars.githubusercontent.com/u/86835095?v=4?s=100" width="100px;" alt="Felipe Yukio Fupunaga"/><br /><sub><b>Felipe Yukio Fupunaga</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=felipeyukio182" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/Avcharov"><img src="https://avatars.githubusercontent.com/u/72924156?v=4?s=100" width="100px;" alt="Hryhorii (Greg) Avcharov"/><br /><sub><b>Hryhorii (Greg) Avcharov</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=Avcharov" title="Code">💻</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://sheikalthaf.com"><img src="https://avatars.githubusercontent.com/u/22526247?v=4?s=100" width="100px;" alt="Sheik Althaf"/><br /><sub><b>Sheik Althaf</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=sheikalthaf" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/amine-bambrik-p8"><img src="https://avatars.githubusercontent.com/u/56191425?v=4?s=100" width="100px;" alt="Amine BAMBRIK"/><br /><sub><b>Amine BAMBRIK</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=amine-bambrik-p8" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://pete.run"><img src="https://avatars.githubusercontent.com/u/306088?v=4?s=100" width="100px;" alt="Pete"/><br /><sub><b>Pete</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=plamoni" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/thomasnisole"><img src="https://avatars.githubusercontent.com/u/7067641?v=4?s=100" width="100px;" alt="Thomas Nisole"/><br /><sub><b>Thomas Nisole</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=thomasnisole" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="http://patelvimal.github.io"><img src="https://avatars.githubusercontent.com/u/6451223?v=4?s=100" width="100px;" alt="vimal patel"/><br /><sub><b>vimal patel</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=patelvimal" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/ralam"><img src="https://avatars.githubusercontent.com/u/12009022?v=4?s=100" width="100px;" alt="Rehan Alam"/><br /><sub><b>Rehan Alam</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=ralam" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://www.linkedin.com/in/peisla"><img src="https://avatars.githubusercontent.com/u/8221999?v=4?s=100" width="100px;" alt="Adrien Peisl"/><br /><sub><b>Adrien Peisl</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=p1n5u" title="Code">💻</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/Artaud"><img src="https://avatars.githubusercontent.com/u/3899990?v=4?s=100" width="100px;" alt="Jiří Richter"/><br /><sub><b>Jiří Richter</b></sub></a><br /><a href="https://github.com/uiuniversal/ngu-carousel/commits?author=Artaud" title="Documentation">📖</a></td>
     </tr>
   </tbody>
 </table>
