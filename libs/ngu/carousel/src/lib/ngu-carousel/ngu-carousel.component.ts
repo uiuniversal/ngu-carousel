@@ -109,6 +109,9 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   private _data: T[] = [];
   /** Index in `_data` of the first rendered item (non-zero only with `virtual`). */
   private _windowStart = 0;
+  /** `_windowStart` and data length the item contexts were last computed for. */
+  private _contextStart = 0;
+  private _contextCount = 0;
   /** Whether the transform rules need (re)writing for the current config. */
   private _transformCssStale = true;
   /** `_windowStart` for the template, so a newly rendered spacer starts at the right offset. */
@@ -252,9 +255,12 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   private _checkChanges(data: NguCarouselDataSource<T, U>) {
     this._data = Array.from(data as any);
-    if (this._renderWindow(this.currentSlide)) {
-      this._scheduleStoreCarouselData();
-    }
+    // Only on data changes: moves set isFirst/isLast for their destination themselves.
+    this.isLast.set(this._pointIndex === this.currentSlide);
+    this._renderWindow(this.currentSlide);
+    // Pagination depends on the full data set, which can change without the rendered window
+    // changing (e.g. with `virtual`, an append outside the window). The measurement is coalesced.
+    this._scheduleStoreCarouselData();
   }
 
   /**
@@ -272,9 +278,10 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       this.items > 0 && isFinite(this.items)
         ? this.items
         : Math.max(1, ...[grid.xs, grid.sm, grid.md, grid.lg, grid.xl ?? 0].filter(v => v > 0));
-    const buffer = Math.max(0, virtual.buffer ?? Math.max(visible, this.slideItems));
-    const start = Math.min(Math.max(0, slide - buffer), length);
-    const end = Math.min(length, Math.max(start, slide + visible + buffer));
+    const buffer = Math.max(0, Math.floor(virtual.buffer ?? Math.max(visible, this.slideItems)));
+    // Whole item indexes: they are used for slicing, the spacer offset, item contexts and trackBy.
+    const start = Math.min(Math.max(0, Math.floor(slide - buffer)), length);
+    const end = Math.min(length, Math.max(start, Math.ceil(slide + visible + buffer)));
     return [start, end];
   }
 
@@ -291,7 +298,13 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     this._windowOffset.set(start);
     // Also set it right away so the spacer and the items change in the same frame.
     this._setOffsetVar(start);
-    if (!this._arrayChanges) return false;
+    if (!this._arrayChanges) {
+      // Same items in the window, but their positions or the total count may have changed
+      // (e.g. a shift over identical values, or an append outside the window).
+      if (start === this._contextStart && this._data.length === this._contextCount) return false;
+      this._updateItemIndexContext();
+      return true;
+    }
     this.renderNodeChanges(windowData, start);
     return true;
   }
@@ -313,7 +326,6 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   private renderNodeChanges(data: any[], offset = 0) {
     if (!this._arrayChanges) return;
-    this.isLast.set(this._pointIndex === this.currentSlide);
     const viewContainer = this._nodeOutlet().viewContainer;
     this._arrayChanges.forEachOperation(
       (
@@ -381,6 +393,8 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     const viewContainer = this._nodeOutlet().viewContainer;
     const count = this._data.length;
     const offset = this._windowStart;
+    this._contextStart = offset;
+    this._contextCount = count;
     for (let renderIndex = 0; renderIndex < viewContainer.length; renderIndex++) {
       const index = renderIndex + offset;
       const viewRef = viewContainer.get(renderIndex) as any;

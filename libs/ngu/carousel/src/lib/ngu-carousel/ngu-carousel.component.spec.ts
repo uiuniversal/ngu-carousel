@@ -169,15 +169,17 @@ describe('NguCarousel trackBy', () => {
   imports: [NguCarousel, NguCarouselDefDirective, NguCarouselNextDirective, NguItemComponent],
   styles: ':host { display: block; width: 1000px; }',
   template: `
-    <ngu-carousel [inputs]="config()" [dataSource]="items">
-      <ngu-item *nguCarouselDef="let item; let i = index">{{ item }}:{{ i }}</ngu-item>
+    <ngu-carousel [inputs]="config()" [dataSource]="items()">
+      <ngu-item *nguCarouselDef="let item; let i = index; let c = count" [attr.data-count]="c"
+        >{{ item }}:{{ i }}</ngu-item
+      >
       <button NguCarouselNext class="next">&gt;</button>
     </ngu-carousel>
   `
 })
 class VirtualHostComponent {
   readonly carousel = viewChild.required(NguCarousel);
-  readonly items = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
+  readonly items = signal(Array.from({ length: 1000 }, (_, i) => `item-${i}`));
   readonly config = signal<NguCarouselConfig>({
     grid: { xs: 5, sm: 5, md: 5, lg: 5, all: 0 },
     slide: 5,
@@ -262,5 +264,59 @@ describe('NguCarousel virtual', () => {
     expect(items().length).toBe(1000);
     expect(host.querySelector('.ngu-virtual-spacer')).toBeNull();
     expect(visibleTexts()).toEqual(['item-5:5', 'item-6:6', 'item-7:7', 'item-8:8', 'item-9:9']);
+  });
+
+  it('keeps Next available when a move shifts the window (no loop)', async () => {
+    fixture.componentInstance.items.set(Array.from({ length: 100 }, (_, i) => `item-${i}`));
+    await fixture.whenStable();
+    for (let i = 0; i < 5; i++) await next();
+    const carousel = fixture.componentInstance.carousel();
+    expect(carousel.currentSlide).toBe(25);
+    expect(carousel.isLast()).toBe(false);
+    await next();
+    expect(carousel.currentSlide).toBe(30);
+  });
+
+  it('refreshes item index when the window shifts over identical values', async () => {
+    fixture.componentInstance.items.set(Array.from({ length: 1000 }, () => 'same'));
+    await fixture.whenStable();
+    await next();
+    await next();
+    expect(visibleTexts()).toEqual(['same:10', 'same:11', 'same:12', 'same:13', 'same:14']);
+  });
+
+  it('updates pagination and item count when items are appended outside the window', async () => {
+    fixture.componentInstance.config.update(c => ({ ...c, virtual: { enabled: true, buffer: 0 } }));
+    await fixture.whenStable();
+    fixture.componentInstance.items.update(v => [
+      ...v,
+      'extra-1',
+      'extra-2',
+      'extra-3',
+      'extra-4',
+      'extra-5'
+    ]);
+    await fixture.whenStable();
+    expect(fixture.componentInstance.carousel().pointNumbers().length).toBe(201);
+    expect(items().map(el => el.getAttribute('data-count'))).toEqual(Array(5).fill('1005'));
+  });
+
+  it('uses whole item indexes with a fractional buffer', async () => {
+    fixture.componentInstance.config.update(c => ({
+      ...c,
+      virtual: { enabled: true, buffer: 1.5 }
+    }));
+    await fixture.whenStable();
+    await next();
+    await next();
+    // The buffer is floored to 1, so the window starts one item before slide 10.
+    expect(texts()[0]).toBe('item-9:9');
+    expect(visibleTexts()).toEqual([
+      'item-10:10',
+      'item-11:11',
+      'item-12:12',
+      'item-13:13',
+      'item-14:14'
+    ]);
   });
 });
