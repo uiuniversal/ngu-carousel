@@ -3,6 +3,14 @@
   <div class="ngu-container">
     <div #touchContainer class="ngu-touch-container">
       <div #nguItemsContainer class="ngucarousel-items">
+        @if (_virtual()) {
+          <div
+            #virtualSpacer
+            class="ngu-virtual-spacer"
+            aria-hidden="true"
+            [style.--ngu-offset]="_windowOffset()"
+          ></div>
+        }
         <ng-container nguCarouselOutlet></ng-container>
       </div>
     </div>

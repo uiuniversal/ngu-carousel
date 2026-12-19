@@ -26,10 +26,87 @@ Demo available [Here](https://ngu-carousel.netlify.app)
 
 | Angular Version | ngu-carousel Version               |
 | --------------- | ---------------------------------- |
+| Angular >= 22   | `npm i --save @ngu/carousel@22`    |
+| Angular >= 21   | `npm i --save @ngu/carousel@21`    |
 | Angular >= 20   | `npm i --save @ngu/carousel@20`    |
 | Angular >= 19   | `npm i --save @ngu/carousel@19`    |
 | Angular >= 18   | `npm i --save @ngu/carousel@18`    |
 | Angular >= 17   | `npm i --save @ngu/carousel@9.0.0` |
+
+## Upgrading
+
+`@ngu/carousel` versions follow Angular majors: use `@ngu/carousel@22` with Angular 22.
+
+| Upgrading from       | What changes in your code                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ngu/carousel` < 8  | `NguCarouselModule` is gone. Import the standalone pieces you use (`NguCarousel`, `NguCarouselDefDirective`, `NguCarouselNextDirective`, `NguItemComponent`, ...) instead. |
+| `@ngu/carousel` < 18 | `isFirst`, `isLast`, `pointNumbers` and `activePoint` are signals: read them as `isFirst()`, `pointNumbers()` and so on, in templates and in code.                         |
+| `@ngu/carousel` < 22 | Needs Angular 22. `<ngu-carousel>` is a labelled region now, so give each one an `aria-label`. Slide animations respect `prefers-reduced-motion`.                          |
+| Any version          | Pass a `trackBy` that returns a stable id, so refreshed data reuses rendered items. For thousands of items, enable `virtual` (see [Large data sets](#large-data-sets)).    |
+
+### Upgrade with an AI coding assistant
+
+Paste this prompt into an AI coding assistant (such as Claude Code) running in your project. It upgrades Angular one major version at a time, updates `@ngu/carousel`, and adopts the performance options where they help.
+
+```text
+Upgrade this project to Angular 22 and @ngu/carousel 22, and adopt the carousel's
+performance options. Work on a new git branch, make one commit per step, and don't
+push anything.
+
+1. Survey the project first and report what you find before changing anything:
+   - The current @angular/core, @angular/cli and @ngu/carousel versions, the package
+     manager (npm, pnpm or yarn), and whether this is an Nx workspace.
+   - Every place that uses @ngu/carousel: imports, <ngu-carousel> templates, and code
+     that reads the carousel (for example through viewChild or a template reference).
+   - For each carousel: how many items it can hold, whether data is replaced or
+     appended at runtime, whether it passes a trackBy, and any CSS that targets
+     .ngucarousel-items or the carousel's generated styles.
+
+2. Upgrade Angular one major version at a time until you reach 22. Follow
+   https://angular.dev/update-guide for each step and use `ng update` (or `nx migrate`
+   in an Nx workspace). After each major, build and run the tests, and fix what broke
+   before moving on.
+
+3. Install @ngu/carousel@22 with the project's package manager. Keep hammerjs
+   installed if any carousel uses touch: true.
+
+4. Fix carousel API changes, depending on the version you started from:
+   - Older than 8: replace NguCarouselModule with the standalone imports the templates
+     use: NguCarousel, NguCarouselDefDirective, NguCarouselNextDirective,
+     NguCarouselPrevDirective, NguCarouselPointDirective, NguItemComponent,
+     NguTileComponent.
+   - Older than 18: isFirst, isLast, pointNumbers and activePoint are signals now.
+     Call them in templates and code, for example myCarousel.isFirst() and
+     @for (i of myCarousel.pointNumbers(); track i).
+   - Add an aria-label to every <ngu-carousel> that lacks an accessible name. Use
+     the carousel's visible heading, or ask me.
+
+5. Adopt the performance options:
+   - Give every carousel a trackBy that returns a stable, unique id for each item
+     (not the index), for example [trackBy]="trackById" with
+     trackById = (_: number, item: Item) => item.id. Refreshed data then reuses the
+     rendered items instead of recreating them. If items have no id, tell me.
+   - For carousels that can hold hundreds of items or more, add
+     virtual: { enabled: true } to their NguCarouselConfig. Then only the visible
+     items plus a buffer are in the DOM. Before enabling it, check that nothing
+     depends on off-screen items being in the DOM: queries for them, CSS such as
+     :nth-child, tests, or server-rendered HTML for SEO. If something does, don't
+     enable it there and tell me why.
+   - The carousel now positions slides with a --ngu-slide CSS custom property and
+     a stylesheet rule instead of rewriting its generated styles on every move.
+     Report any CSS that overrides the carousel's transform, since it may need
+     updating.
+
+6. Verify:
+   - The app builds, lint passes, and all tests pass.
+   - Run the app and check each carousel: next/prev, the pagination points, autoplay
+     and touch if they're used, and that the right items show after moving. For
+     virtual carousels, also check jumping to the last page and appending items.
+
+7. Finish with a summary: the versions before and after, each change by file, which
+   carousels use virtual and why the others don't, and anything you skipped or
+   couldn't verify.
+```
 
 ## Usage
 
@@ -227,6 +304,12 @@ export class NguCarouselConfig {
   button?: NguButton;
   vertical?: Vertical;
   velocity?: number;
+  virtual?: Virtual;
+}
+
+export interface Virtual {
+  enabled: boolean;
+  buffer?: number;
 }
 
 export class Grid {
@@ -265,6 +348,8 @@ export type Animate = 'lazy';
 | `RTL`                     | boolean      | optional | This option enables the `rtl` direction and acts as rtl. By default it is set to `ltr`                                                                                                                                             |
 | `vertical.enabled`        | boolean      | optional | This option enable the `vertical` direction                                                                                                                                                                                        |
 | `vertical.height`         | number       | optional | This option is used to set the height of the carousel                                                                                                                                                                              |
+| `virtual.enabled`         | boolean      | optional | Renders only the visible items plus a buffer instead of every item. Use it for carousels with thousands of items. See [Large data sets](#large-data-sets).                                                                         |
+| `virtual.buffer`          | number       | optional | Items rendered on each side of the visible ones when `virtual` is enabled. Defaults to the number of visible items (or `slide`, if larger).                                                                                        |
 
 ### Custom CSS for Point
 
@@ -289,6 +374,31 @@ This is HTML I'm using in the carousel. Add your own CSS according to this eleme
 - `inputs` is an `Input` and It accepts `NguCarouselConfig`.
 - `onMove` is an `Output` which triggered on every slide before start and it will emit `$event` as `NguCarouselStore` object.
 - `carouselLoad` is an `Output` which triggered when slide reaches the end on items based on inputs `load`.
+
+## Large data sets
+
+With `virtual: { enabled: true }` the carousel renders only the visible items plus a buffer on
+each side, and swaps them as you move. With thousands of items this keeps the first render and
+data updates fast, because the browser no longer creates and lays out every item.
+
+```ts
+config: NguCarouselConfig = {
+  grid: { xs: 1, sm: 2, md: 4, lg: 5, all: 0 },
+  slide: 5,
+  virtual: { enabled: true }
+};
+```
+
+Pass a `trackBy` function so refreshed data reuses the rendered items instead of recreating them.
+
+Things to know when `virtual` is enabled:
+
+- Items outside the window are not in the DOM. Don't rely on querying them, on CSS like
+  `:nth-child`, or on them being in server-rendered HTML.
+- A `.ngu-virtual-spacer` element is rendered before the items to keep their positions.
+- Jumping far (for example via the points or when `loop` wraps around) moves past empty space;
+  the destination items are rendered before the slide starts.
+- Touch drags can reveal at most `buffer` items beyond the visible ones.
 
 ## Accessibility
 
