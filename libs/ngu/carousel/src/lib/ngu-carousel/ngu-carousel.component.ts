@@ -338,8 +338,11 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     );
     // Views kept by `trackBy` but backed by a new item object need their data refreshed.
     this._arrayChanges.forEachIdentityChange((record: IterableChangeRecord<any>) => {
+      // A row has no view when no `nguCarouselDef` matched it (`when`) at creation.
       const viewRef = viewContainer.get(record.currentIndex!) as any;
-      viewRef.context.$implicit = record.item;
+      if (viewRef) {
+        viewRef.context.$implicit = record.item;
+      }
     });
     this._updateItemIndexContext();
   }
