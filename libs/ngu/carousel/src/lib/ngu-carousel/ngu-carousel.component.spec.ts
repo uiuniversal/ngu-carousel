@@ -1,4 +1,4 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, Directive, inject, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import {
@@ -318,5 +318,134 @@ describe('NguCarousel virtual', () => {
       'item-13:13',
       'item-14:14'
     ]);
+  });
+
+  it('computes a finite window before items are measured (SSR)', () => {
+    // On the server, sizes are measured before the config is read and the DOM has no widths,
+    // which leaves the visible and per-slide item counts at NaN.
+    const carousel = fixture.componentInstance.carousel() as any;
+    carousel.items = NaN;
+    carousel.slideItems = NaN;
+    // Falls back to the largest grid value (5) plus a buffer of the same size.
+    expect(carousel._windowFor(0)).toEqual([0, 10]);
+  });
+});
+
+interface KindRow {
+  id: number;
+  kind: 'a' | 'b' | 'none';
+  label: string;
+}
+
+@Directive({ selector: '[NguTestWhenA]' })
+class WhenADirective {
+  constructor() {
+    inject(NguCarouselDefDirective<KindRow>).when = (_, row) => row.kind === 'a';
+  }
+}
+
+@Directive({ selector: '[NguTestWhenB]' })
+class WhenBDirective {
+  constructor() {
+    inject(NguCarouselDefDirective<KindRow>).when = (_, row) => row.kind === 'b';
+  }
+}
+
+@Component({
+  imports: [NguCarousel, NguCarouselDefDirective, NguItemComponent, WhenADirective, WhenBDirective],
+  styles: ':host { display: block; width: 1000px; }',
+  template: `
+    <ngu-carousel [inputs]="config" [dataSource]="items()" [trackBy]="trackById">
+      <ng-template nguCarouselDef NguTestWhenA let-row let-i="index">
+        <ngu-item>A:{{ row.label }}:{{ i }}</ngu-item>
+      </ng-template>
+      <ng-template nguCarouselDef NguTestWhenB let-row let-i="index">
+        <ngu-item>B:{{ row.label }}:{{ i }}</ngu-item>
+      </ng-template>
+    </ngu-carousel>
+  `
+})
+class MultiDefHostComponent {
+  readonly items = signal<KindRow[]>([
+    { id: 0, kind: 'none', label: 'zero' },
+    { id: 1, kind: 'a', label: 'one' },
+    { id: 2, kind: 'a', label: 'two' }
+  ]);
+  readonly trackById = (_: number, row: KindRow) => row.id;
+  readonly config: NguCarouselConfig = {
+    grid: { xs: 5, sm: 5, md: 5, lg: 5, all: 0 },
+    speed: 0
+  };
+}
+
+describe('NguCarousel with several nguCarouselDef templates', () => {
+  let fixture: ComponentFixture<MultiDefHostComponent>;
+  let host: HTMLElement;
+  const texts = () => Array.from(host.querySelectorAll('.item')).map(el => el.textContent!.trim());
+  const update = async (id: number, changes: Partial<KindRow>) => {
+    fixture.componentInstance.items.update(rows =>
+      rows.map(r => (r.id === id ? { ...r, ...changes } : r))
+    );
+    await fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [MultiDefHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(MultiDefHostComponent);
+    fixture.autoDetectChanges();
+    host = fixture.nativeElement;
+    document.body.appendChild(host);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => host.remove());
+
+  it('skips rows without a matching template and keeps their data indexes', () => {
+    expect(texts()).toEqual(['A:one:1', 'A:two:2']);
+  });
+
+  it('refreshes the row own view when an earlier row has no view', async () => {
+    await update(1, { label: 'ONE' });
+    expect(texts()).toEqual(['A:ONE:1', 'A:two:2']);
+  });
+
+  it('switches template when a reused row now matches a different one', async () => {
+    await update(1, { kind: 'b' });
+    expect(texts()).toEqual(['B:one:1', 'A:two:2']);
+  });
+
+  it('renders a row that had no template once it matches one', async () => {
+    await update(0, { kind: 'b' });
+    expect(texts()).toEqual(['B:zero:0', 'A:one:1', 'A:two:2']);
+  });
+
+  it('drops the view of a reused row that no longer matches, keeping the others aligned', async () => {
+    // A fresh carousel where every row has a view from the start.
+    const allRendered = TestBed.createComponent(MultiDefHostComponent);
+    allRendered.componentInstance.items.set([
+      { id: 0, kind: 'a', label: 'zero' },
+      { id: 1, kind: 'a', label: 'one' },
+      { id: 2, kind: 'a', label: 'two' }
+    ]);
+    allRendered.autoDetectChanges();
+    const el: HTMLElement = allRendered.nativeElement;
+    document.body.appendChild(el);
+    const rendered = () => Array.from(el.querySelectorAll('.item')).map(e => e.textContent!.trim());
+    const change = async (id: number, changes: Partial<KindRow>) => {
+      allRendered.componentInstance.items.update(rows =>
+        rows.map(r => (r.id === id ? { ...r, ...changes } : r))
+      );
+      await allRendered.whenStable();
+    };
+    await allRendered.whenStable();
+    expect(rendered()).toEqual(['A:zero:0', 'A:one:1', 'A:two:2']);
+
+    await change(1, { kind: 'none' });
+    expect(rendered()).toEqual(['A:zero:0', 'A:two:2']);
+    await change(2, { label: 'TWO' });
+    expect(rendered()).toEqual(['A:zero:0', 'A:TWO:2']);
+    await change(1, { kind: 'b' });
+    expect(rendered()).toEqual(['A:zero:0', 'B:one:1', 'A:TWO:2']);
+    el.remove();
   });
 });

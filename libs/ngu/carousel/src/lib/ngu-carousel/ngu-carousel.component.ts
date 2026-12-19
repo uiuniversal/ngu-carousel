@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  EmbeddedViewRef,
   IterableChangeRecord,
   IterableChanges,
   IterableDiffer,
@@ -10,6 +11,7 @@ import {
   NgZone,
   OnDestroy,
   Renderer2,
+  TemplateRef,
   RendererStyleFlags2,
   TrackByFunction,
   computed,
@@ -47,6 +49,12 @@ import { NguCarouselHammerManager } from './ngu-carousel-hammer-manager';
 import { NguWindowScrollListener } from './ngu-window-scroll-listener';
 
 type DirectionSymbol = '' | '-';
+
+/** The view rendered for a row, and the template it was created from. */
+interface RenderedRow {
+  view: EmbeddedViewRef<NguCarouselOutletContext<any>>;
+  template: TemplateRef<any>;
+}
 
 type NguCarouselDataSource<T, U> = (U & NgIterable<T>) | null | undefined;
 
@@ -112,6 +120,16 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   /** `_windowStart` and data length the item contexts were last computed for. */
   private _contextStart = 0;
   private _contextCount = 0;
+  /**
+   * Views are only created for rows a `nguCarouselDef` matches. While every row has one, row and
+   * view indexes are the same and the view container is the only bookkeeping (`_rows` is null).
+   * Once a row has no view, `_rows` holds one entry per row in window order: its view, or `null`.
+   */
+  private _rows: (RenderedRow | null)[] | null = null;
+  /** Number of `null` entries in `_rows`. */
+  private _rowsWithoutView = 0;
+  /** Template each view was created from, to tell when a reused row needs another one. */
+  private _viewTemplates = new WeakMap<EmbeddedViewRef<any>, TemplateRef<any>>();
   /** Whether the transform rules need (re)writing for the current config. */
   private _transformCssStale = true;
   /** `_windowStart` for the template, so a newly rendered spacer starts at the right offset. */
@@ -278,7 +296,9 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       this.items > 0 && isFinite(this.items)
         ? this.items
         : Math.max(1, ...[grid.xs, grid.sm, grid.md, grid.lg, grid.xl ?? 0].filter(v => v > 0));
-    const buffer = Math.max(0, Math.floor(virtual.buffer ?? Math.max(visible, this.slideItems)));
+    // `slideItems` is NaN until measured (always the case on the server).
+    const slideItems = this.slideItems > 0 && isFinite(this.slideItems) ? this.slideItems : 0;
+    const buffer = Math.max(0, Math.floor(virtual.buffer ?? Math.max(visible, slideItems)));
     // Whole item indexes: they are used for slicing, the spacer offset, item contexts and trackBy.
     const start = Math.min(Math.max(0, Math.floor(slide - buffer)), length);
     const end = Math.min(length, Math.max(start, Math.ceil(slide + visible + buffer)));
@@ -329,34 +349,115 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     const viewContainer = this._nodeOutlet().viewContainer;
     this._arrayChanges.forEachOperation(
       (
-        item: IterableChangeRecord<any>,
+        record: IterableChangeRecord<any>,
         adjustedPreviousIndex: number | null,
         currentIndex: number | null
       ) => {
-        const node = this._getNodeDef(data[currentIndex!], currentIndex! + offset);
-        if (node?.template) {
-          if (item.previousIndex == null) {
-            const context = new NguCarouselOutletContext<any>(data[currentIndex!]);
-            context.index = currentIndex! + offset;
-            viewContainer.createEmbeddedView(node.template, context, currentIndex!);
-          } else if (currentIndex == null) {
+        const rows = this._rows;
+        if (record.previousIndex == null) {
+          rows?.splice(currentIndex!, 0, null);
+          this._renderRow(currentIndex!, data[currentIndex!], offset);
+        } else if (currentIndex == null) {
+          if (!rows) {
             viewContainer.remove(adjustedPreviousIndex!);
-          } else {
-            const view = viewContainer.get(adjustedPreviousIndex!);
-            viewContainer.move(view!, currentIndex);
+            return;
           }
+          if (rows[adjustedPreviousIndex!])
+            viewContainer.remove(this._viewIndex(adjustedPreviousIndex!));
+          else this._rowsWithoutView--;
+          rows.splice(adjustedPreviousIndex!, 1);
+        } else if (!rows) {
+          viewContainer.move(viewContainer.get(adjustedPreviousIndex!)!, currentIndex);
+        } else {
+          const [row] = rows.splice(adjustedPreviousIndex!, 1);
+          rows.splice(currentIndex, 0, row);
+          if (row) viewContainer.move(row.view, this._viewIndex(currentIndex));
         }
       }
     );
-    // Views kept by `trackBy` but backed by a new item object need their data refreshed.
+    // A row kept by `trackBy` but backed by a new item object may now match another template
+    // (or one, where it matched none before); otherwise only its data needs refreshing.
     this._arrayChanges.forEachIdentityChange((record: IterableChangeRecord<any>) => {
-      // A row has no view when no `nguCarouselDef` matched it (`when`) at creation.
-      const viewRef = viewContainer.get(record.currentIndex!) as any;
-      if (viewRef) {
-        viewRef.context.$implicit = record.item;
+      const index = record.currentIndex!;
+      const view = this._rowView(index);
+      const template = this._getNodeDef(record.item, index + offset)?.template;
+      if (view && this._viewTemplates.get(view) === template) {
+        view.context.$implicit = record.item;
+        return;
+      }
+      if (!view) {
+        // No view yet: un-count its placeholder, `_renderRow` counts it again if still unmatched.
+        this._rowsWithoutView--;
+        this._renderRow(index, record.item, offset);
+      } else if (template) {
+        // Another template: recreate the view in place.
+        viewContainer.remove(this._viewIndex(index));
+        if (this._rows) this._rows[index] = null;
+        this._renderRow(index, record.item, offset);
+      } else {
+        // No template any more. Start tracking rows before removing the view, so the row map
+        // still lines up with the views.
+        const rows = this._trackRows();
+        viewContainer.remove(this._viewIndex(index));
+        rows[index] = null;
+        this._rowsWithoutView++;
       }
     });
     this._updateItemIndexContext();
+  }
+
+  /** The view rendered for the row at `index` of the window, if any. */
+  private _rowView(index: number): EmbeddedViewRef<NguCarouselOutletContext<any>> | undefined {
+    if (this._rows) return this._rows[index]?.view;
+    return this._nodeOutlet().viewContainer.get(index) as EmbeddedViewRef<any> | undefined;
+  }
+
+  /** Switches to per-row bookkeeping (needed once a row has no view) and returns it. */
+  private _trackRows(): (RenderedRow | null)[] {
+    if (!this._rows) {
+      const viewContainer = this._nodeOutlet().viewContainer;
+      this._rows = Array.from({ length: viewContainer.length }, (_, i) => {
+        const view = viewContainer.get(i) as EmbeddedViewRef<any>;
+        return { view, template: this._viewTemplates.get(view)! };
+      });
+    }
+    return this._rows;
+  }
+
+  /**
+   * Creates the view for the row at `index` if a template matches. With `_rows`, the row must hold
+   * a `null` placeholder that is not yet counted in `_rowsWithoutView`.
+   */
+  private _renderRow(index: number, item: any, offset: number) {
+    const node = this._getNodeDef(item, index + offset);
+    if (!node?.template) {
+      const rows = this._rows;
+      if (!rows) {
+        // First row without a view: start tracking rows, with a placeholder for this one.
+        this._trackRows().splice(index, 0, null);
+      }
+      this._rowsWithoutView++;
+      return;
+    }
+    const context = new NguCarouselOutletContext<any>(item);
+    context.index = index + offset;
+    const view = this._nodeOutlet().viewContainer.createEmbeddedView(
+      node.template,
+      context,
+      this._viewIndex(index)
+    );
+    this._viewTemplates.set(view, node.template);
+    if (this._rows) this._rows[index] = { view, template: node.template };
+  }
+
+  /** View container index for the row at `index`: the number of rendered rows before it. */
+  private _viewIndex(index: number): number {
+    if (!this._rows || this._rowsWithoutView === 0) return index;
+    let viewIndex = 0;
+    for (let i = 0; i < index; i++) {
+      if (this._rows[i]) viewIndex++;
+    }
+    return viewIndex;
   }
 
   /**
@@ -390,15 +491,16 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
    * e.g. first/last/even/odd.
    */
   private _updateItemIndexContext() {
-    const viewContainer = this._nodeOutlet().viewContainer;
     const count = this._data.length;
     const offset = this._windowStart;
     this._contextStart = offset;
     this._contextCount = count;
-    for (let renderIndex = 0; renderIndex < viewContainer.length; renderIndex++) {
-      const index = renderIndex + offset;
-      const viewRef = viewContainer.get(renderIndex) as any;
-      const context = viewRef.context as any;
+    const rowCount = this._rows ? this._rows.length : this._nodeOutlet().viewContainer.length;
+    for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
+      const view = this._rowView(rowIndex);
+      if (!view) continue;
+      const index = rowIndex + offset;
+      const context = view.context as any;
       context.count = count;
       context.first = index === 0;
       context.last = index === count - 1;
@@ -1042,8 +1144,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     const animate = (index: number, sign: number) => {
       val = val * 2;
       // Item indexes are positions in the data; with `virtual` the views start at `_windowStart`.
-      const context = (this._nodeOutlet().viewContainer.get(index - this._windowStart) as any)
-        ?.context;
+      const context = this._rowView(index - this._windowStart)?.context as any;
       if (context) {
         context.animate = { value: true, params: { distance: sign * val } };
         animated.push(context);
