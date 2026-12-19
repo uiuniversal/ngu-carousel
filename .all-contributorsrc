@@ -69,7 +69,7 @@
       ]
     },
     {
-      "login": "santoshyadav198613",
+      "login": "santoshyadavdev",
       "name": "Santosh Yadav",
       "avatar_url": "https://avatars3.githubusercontent.com/u/11923975?v=4",
       "profile": "https://www.santoshyadav.dev",
@@ -193,6 +193,78 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "sheikalthaf",
+      "name": "Sheik Althaf",
+      "avatar_url": "https://avatars.githubusercontent.com/u/22526247?v=4",
+      "profile": "https://sheikalthaf.com",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "amine-bambrik-p8",
+      "name": "Amine BAMBRIK",
+      "avatar_url": "https://avatars.githubusercontent.com/u/56191425?v=4",
+      "profile": "https://github.com/amine-bambrik-p8",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "plamoni",
+      "name": "Pete",
+      "avatar_url": "https://avatars.githubusercontent.com/u/306088?v=4",
+      "profile": "https://pete.run",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "thomasnisole",
+      "name": "Thomas Nisole",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7067641?v=4",
+      "profile": "https://github.com/thomasnisole",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "patelvimal",
+      "name": "vimal patel",
+      "avatar_url": "https://avatars.githubusercontent.com/u/6451223?v=4",
+      "profile": "http://patelvimal.github.io",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "ralam",
+      "name": "Rehan Alam",
+      "avatar_url": "https://avatars.githubusercontent.com/u/12009022?v=4",
+      "profile": "https://github.com/ralam",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "p1n5u",
+      "name": "Adrien Peisl",
+      "avatar_url": "https://avatars.githubusercontent.com/u/8221999?v=4",
+      "profile": "https://www.linkedin.com/in/peisla",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "Artaud",
+      "name": "Jiří Richter",
+      "avatar_url": "https://avatars.githubusercontent.com/u/3899990?v=4",
+      "profile": "https://github.com/Artaud",
+      "contributions": [
+        "doc"
+      ]
     }
   ],
   "contributorsPerLine": 7,
@@ -202,5 +274,6 @@
   "repoHost": "https://github.com",
   "skipCi": true,
   "commitConvention": "angular",
-  "commitType": "docs"
+  "commitType": "docs",
+  "badgeTemplate": "[![All Contributors](https://img.shields.io/badge/all_contributors-<%= contributors.length %>-orange.svg?style=flat-square)](#contributors)"
 }
