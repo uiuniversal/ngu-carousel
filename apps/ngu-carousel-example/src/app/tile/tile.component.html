@@ -1,6 +1,11 @@
 <h2>Tile</h2>
 
-<ngu-carousel #myCarousel [inputs]="carouselTileConfig" [dataSource]="carouselItems()">
+<ngu-carousel
+  aria-label="Tiles"
+  #myCarousel
+  [inputs]="carouselTileConfig"
+  [dataSource]="carouselItems()"
+>
   <button NguCarouselPrev class="leftRs" [style.opacity]="myCarousel.isFirst() ? 0.5 : 1">
     &lt;
   </button>

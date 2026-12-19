@@ -49,3 +49,11 @@ Thumbs.db
 migrations.json
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
+
+.claude/worktrees
+.claude/settings.local.json
+# Storybook build lock
+storybook.lock
+
+# Vitest attachments
+.vitest

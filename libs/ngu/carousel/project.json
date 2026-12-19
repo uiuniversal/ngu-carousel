@@ -6,43 +6,32 @@
   "prefix": "ngu",
   "targets": {
     "build": {
-      "executor": "@nx/angular:package",
+      "executor": "@angular/build:library",
+      "defaultConfiguration": "production",
+      "outputs": ["{options.outputPath}"],
       "options": {
-        "project": "libs/ngu/carousel/ng-package.json",
-        "tsConfig": "libs/ngu/carousel/tsconfig.lib.json"
+        "tsConfig": "libs/ngu/carousel/tsconfig.lib.json",
+        "outputPath": "dist/libs/ngu/carousel"
       },
       "configurations": {
         "production": {
           "tsConfig": "libs/ngu/carousel/tsconfig.lib.prod.json"
         },
         "development": {}
-      },
-      "defaultConfiguration": "production"
+      }
     },
     "test": {
-      "executor": "@angular-devkit/build-angular:karma",
+      "executor": "@angular/build:unit-test",
       "options": {
-        "main": "libs/ngu/carousel/src/test.ts",
         "tsConfig": "libs/ngu/carousel/tsconfig.spec.json",
-        "karmaConfig": "libs/ngu/carousel/karma.conf.cjs",
-        "polyfills": ["zone.js", "zone.js/testing"]
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "options": {
-        "lintFilePatterns": ["{projectRoot}/**/*.ts", "{projectRoot}/**/*.html"]
-      }
-    },
-    "component-test": {
-      "executor": "@nx/cypress:cypress",
-      "options": {
-        "cypressConfig": "libs/ngu/carousel/cypress.config.ts",
-        "testingType": "component"
+        "runner": "vitest",
+        "browsers": ["ChromiumHeadless"],
+        "polyfills": []
       }
     },
     "storybook": {
       "executor": "@storybook/angular:start-storybook",
+      "continuous": true,
       "options": {
         "port": 4400,
         "configDir": "libs/ngu/carousel/.storybook",
@@ -53,6 +42,10 @@
         "ci": {
           "quiet": true
         }
+      },
+      "readyWhen": {
+        "port": "{env.SBCONFIG_PORT ?? options.port ?? 9009}",
+        "host": "{env.SBCONFIG_HOSTNAME ?? options.host ?? localhost}"
       }
     },
     "build-storybook": {

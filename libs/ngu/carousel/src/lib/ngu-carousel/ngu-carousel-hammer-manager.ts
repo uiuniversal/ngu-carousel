@@ -1,4 +1,4 @@
-import { Injectable, NgZone, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, OnDestroy, inject } from '@angular/core';
 import { Observable, Subject, defer, fromEvent, map, shareReplay, takeUntil } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -14,12 +14,9 @@ export class NguHammerLoader {
 
 @Injectable()
 export class NguCarouselHammerManager implements OnDestroy {
+  private _ngZone = inject(NgZone);
+  private _nguHammerLoader = inject(NguHammerLoader);
   private _destroy$ = new Subject<void>();
-
-  constructor(
-    private _ngZone: NgZone,
-    private _nguHammerLoader: NguHammerLoader
-  ) {}
 
   ngOnDestroy(): void {
     this._destroy$.next();

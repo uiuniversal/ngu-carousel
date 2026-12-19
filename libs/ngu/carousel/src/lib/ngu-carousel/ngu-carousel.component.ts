@@ -60,7 +60,11 @@ const NG_DEV_MODE = typeof ngDevMode === 'undefined' || ngDevMode;
   styleUrls: ['ngu-carousel.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [NguCarouselHammerManager],
-  imports: [NguCarouselOutlet]
+  imports: [NguCarouselOutlet],
+  host: {
+    role: 'region',
+    'aria-roledescription': 'carousel'
+  }
 })
 export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   extends NguCarouselStore
@@ -80,6 +84,8 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   readonly inputs = input.required<NguCarouselConfig>();
   readonly carouselLoad = output<number>();
+  // Public API: renaming would break consumers that bind to (onMove).
+  // eslint-disable-next-line @angular-eslint/no-output-on-prefix
   readonly onMove = output<this>();
 
   private _defDirectives = contentChildren(NguCarouselDefDirective);
@@ -562,7 +568,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     }
 
     if (inputs.animation === 'lazy') {
-      dism += `${this._styleid} > .item {transition: transform .6s ease;}`;
+      dism += `@media (prefers-reduced-motion: no-preference) {${this._styleid} > .item {transition: transform .6s ease;}}`;
     }
 
     const breakpoints = inputs.gridBreakpoints;

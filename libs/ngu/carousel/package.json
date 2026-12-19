@@ -2,10 +2,13 @@
   "name": "@ngu/carousel",
   "version": "21.0.1",
   "type": "module",
+  "exports": {
+    ".": "./src/public-api.ts"
+  },
   "peerDependencies": {
-    "@angular/common": "^21.1.0",
-    "@angular/core": "^21.1.0",
-    "@angular/animations": "^21.1.0",
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/animations": "^22.0.0",
     "hammerjs": "^2.0.0",
     "rxjs": "^7.0.0"
   },

@@ -10,7 +10,6 @@
     "moduleResolution": "bundler"
   },
   "exclude": [
-    "src/test.ts",
     "**/*.spec.ts",
     "cypress/**/*",
     "cypress.config.ts",
@@ -21,5 +20,13 @@
     "**/*.stories.ts",
     "**/*.stories.js"
   ],
-  "include": ["**/*.ts"]
+  "include": ["**/*.ts"],
+  "angularCompilerOptions": {
+    "extendedDiagnostics": {
+      "checks": {
+        "nullishCoalescingNotNullable": "suppress",
+        "optionalChainNotNullable": "suppress"
+      }
+    }
+  }
 }

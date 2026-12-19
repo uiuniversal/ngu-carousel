@@ -1,4 +1,9 @@
-<ngu-carousel #myCarousel [inputs]="carouselTileConfig" [dataSource]="carouselItems()">
+<ngu-carousel
+  aria-label="Tiles with two images"
+  #myCarousel
+  [inputs]="carouselTileConfig"
+  [dataSource]="carouselItems()"
+>
   <button NguCarouselPrev class="leftRs" [style.opacity]="myCarousel.isFirst() ? 0.5 : 1">
     &lt;
   </button>

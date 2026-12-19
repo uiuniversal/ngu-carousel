@@ -17,7 +17,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: ['22', '24']
+        node-version: ['22', '24', '26']
 
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +31,17 @@ jobs:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
         run: pnpm install
+      - name: Lint
+        run: pnpm exec nx run-many --target=lint --all
+        env:
+          CI: true
       - name: Build
-        run: |
-          pnpx nx run-many --target=build --all
+        run: pnpm exec nx run-many --target=build --all
+        env:
+          CI: true
+      - name: Install Chromium for the library tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Test
+        run: pnpm exec nx run-many --target=test --all
         env:
           CI: true

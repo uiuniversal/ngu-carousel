@@ -4,7 +4,8 @@
     "outDir": "../../../../dist/out-tsc",
     "module": "commonjs",
     "types": ["cypress", "node"],
-    "sourceMap": false
+    "sourceMap": false,
+    "ignoreDeprecations": "6.0"
   },
   "include": [
     "support/**/*.ts",

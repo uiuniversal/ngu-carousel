@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { NguCarousel } from '@ngu/carousel';
 
 import { BannerVerticalComponent } from './banner-vertical.component';
@@ -7,11 +8,12 @@ describe('BannerVerticalComponent', () => {
   let component: BannerVerticalComponent;
   let fixture: ComponentFixture<BannerVerticalComponent>;
 
-  beforeEach(waitForAsync(() => {
-    TestBed.configureTestingModule({
-      imports: [NguCarousel, BannerVerticalComponent]
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [NguCarousel, BannerVerticalComponent],
+      providers: [provideNoopAnimations()]
     }).compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(BannerVerticalComponent);

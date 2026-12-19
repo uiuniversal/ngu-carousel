@@ -4,7 +4,8 @@
     "emitDecoratorMetadata": true,
     "jsx": "react",
     "esModuleInterop": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "ignoreDeprecations": "6.0"
   },
 
   "exclude": ["../**/*.spec.ts"],
