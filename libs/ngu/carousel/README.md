@@ -24,14 +24,11 @@ Demo available [Here](https://ngu-carousel.netlify.app)
 
 `ngu-carousel` supports touch actions and requires `hammerjs` to be installed before the `ngu-carousel` is installed.
 
-| Angular Version | ngu-carousel Version               |
-| --------------- | ---------------------------------- |
-| Angular >= 22   | `npm i --save @ngu/carousel@22`    |
-| Angular >= 21   | `npm i --save @ngu/carousel@21`    |
-| Angular >= 20   | `npm i --save @ngu/carousel@20`    |
-| Angular >= 19   | `npm i --save @ngu/carousel@19`    |
-| Angular >= 18   | `npm i --save @ngu/carousel@18`    |
-| Angular >= 17   | `npm i --save @ngu/carousel@9.0.0` |
+| Angular Version | ngu-carousel Version            |
+| --------------- | ------------------------------- |
+| Angular >= 22   | `npm i --save @ngu/carousel@22` |
+| Angular >= 21   | `npm i --save @ngu/carousel@21` |
+| Angular >= 20   | `npm i --save @ngu/carousel@20` |
 
 ## Upgrading
 
