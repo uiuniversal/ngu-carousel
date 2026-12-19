@@ -125,6 +125,17 @@ export class NguCarouselConfig {
   button?: NguButton;
   vertical?: Vertical;
   velocity?: number;
+  /** Render only the items near the visible ones. Useful for carousels with thousands of items. */
+  virtual?: Virtual;
+}
+
+export interface Virtual {
+  enabled: boolean;
+  /**
+   * Items rendered on each side of the visible ones. Defaults to the number of visible items
+   * (or `slide`, if larger), which keeps items in place during regular prev/next moves.
+   */
+  buffer?: number;
 }
 
 export type Custom = 'banner';

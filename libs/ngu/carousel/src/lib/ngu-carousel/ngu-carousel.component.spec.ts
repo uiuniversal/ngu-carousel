@@ -47,6 +47,9 @@ describe('NguCarousel', () => {
   const carouselWidth = () =>
     (carouselEl().querySelector('.ngucarousel') as HTMLElement).offsetWidth;
   const styleTags = () => Array.from(carouselEl().querySelectorAll(':scope > style'));
+  const translateX = () =>
+    new DOMMatrix(getComputedStyle(carouselEl().querySelector('.ngucarousel-items')!).transform)
+      .m41;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -107,7 +110,10 @@ describe('NguCarousel', () => {
         .map(s => s.textContent)
         .join('\n');
       expect(css).not.toMatch(/NaN|undefined/);
-      expect(css).toContain('translate3d(-100%, 0, 0)');
+      // `speed: 0` still animates (it falls back to 400ms); cancel it to read the end position.
+      (carouselEl().querySelector('.ngucarousel-items') as HTMLElement).style.transition = 'none';
+      // One item is the full carousel width with this grid.
+      expect(translateX()).toBeCloseTo(-carouselWidth(), 0);
       expect(fixture.componentInstance.carousel().activePoint()).toBe(1);
     });
   });
@@ -156,5 +162,105 @@ describe('NguCarousel trackBy', () => {
       Array.from({ length: 10 }, (_, i) => `b-${i}`)
     );
     host.remove();
+  });
+});
+
+@Component({
+  imports: [NguCarousel, NguCarouselDefDirective, NguCarouselNextDirective, NguItemComponent],
+  styles: ':host { display: block; width: 1000px; }',
+  template: `
+    <ngu-carousel [inputs]="config()" [dataSource]="items">
+      <ngu-item *nguCarouselDef="let item; let i = index">{{ item }}:{{ i }}</ngu-item>
+      <button NguCarouselNext class="next">&gt;</button>
+    </ngu-carousel>
+  `
+})
+class VirtualHostComponent {
+  readonly carousel = viewChild.required(NguCarousel);
+  readonly items = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
+  readonly config = signal<NguCarouselConfig>({
+    grid: { xs: 5, sm: 5, md: 5, lg: 5, all: 0 },
+    slide: 5,
+    speed: 0,
+    point: { visible: true },
+    virtual: { enabled: true }
+  });
+}
+
+describe('NguCarousel virtual', () => {
+  let fixture: ComponentFixture<VirtualHostComponent>;
+  let host: HTMLElement;
+
+  const items = () => Array.from(host.querySelectorAll('.item')) as HTMLElement[];
+  const texts = () => items().map(el => el.textContent!.trim());
+  const visibleTexts = () => {
+    // Cancel the slide transition so positions are final.
+    (host.querySelector('.ngucarousel-items') as HTMLElement).style.transition = 'none';
+    const box = host.querySelector('.ngucarousel')!.getBoundingClientRect();
+    return items()
+      .filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= box.left - 1 && r.right <= box.right + 1;
+      })
+      .map(el => el.textContent!.trim());
+  };
+  const next = async () => {
+    (host.querySelector('.next') as HTMLElement).click();
+    await fixture.whenStable();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [VirtualHostComponent] }).compileComponents();
+    fixture = TestBed.createComponent(VirtualHostComponent);
+    fixture.autoDetectChanges();
+    host = fixture.nativeElement;
+    document.body.appendChild(host);
+    await fixture.whenStable();
+  });
+
+  afterEach(() => host.remove());
+
+  it('renders only the visible items plus a buffer', () => {
+    // 5 visible + 5 buffer after them, none before the first slide.
+    expect(texts()).toEqual(Array.from({ length: 10 }, (_, i) => `item-${i}:${i}`));
+    expect(visibleTexts()).toEqual(['item-0:0', 'item-1:1', 'item-2:2', 'item-3:3', 'item-4:4']);
+    // Pagination still covers the whole data set.
+    expect(fixture.componentInstance.carousel().pointNumbers().length).toBe(200);
+  });
+
+  it('moves the window and keeps the right items in view', async () => {
+    await next();
+    await next();
+    expect(texts()[0]).toBe('item-5:5');
+    expect(texts().length).toBe(15);
+    expect(visibleTexts()).toEqual([
+      'item-10:10',
+      'item-11:11',
+      'item-12:12',
+      'item-13:13',
+      'item-14:14'
+    ]);
+  });
+
+  it('jumps to a far page', async () => {
+    fixture.componentInstance.carousel().moveTo(150);
+    await fixture.whenStable();
+    expect(visibleTexts()).toEqual([
+      'item-750:750',
+      'item-751:751',
+      'item-752:752',
+      'item-753:753',
+      'item-754:754'
+    ]);
+    expect(texts().length).toBe(15);
+  });
+
+  it('renders every item again when virtual is turned off', async () => {
+    await next();
+    fixture.componentInstance.config.update(c => ({ ...c, virtual: { enabled: false } }));
+    await fixture.whenStable();
+    expect(items().length).toBe(1000);
+    expect(host.querySelector('.ngu-virtual-spacer')).toBeNull();
+    expect(visibleTexts()).toEqual(['item-5:5', 'item-6:6', 'item-7:7', 'item-8:8', 'item-9:9']);
   });
 });

@@ -10,6 +10,7 @@ import {
   NgZone,
   OnDestroy,
   Renderer2,
+  RendererStyleFlags2,
   TrackByFunction,
   computed,
   contentChild,
@@ -55,6 +56,29 @@ declare const ngDevMode: boolean;
 
 const NG_DEV_MODE = typeof ngDevMode === 'undefined' || ngDevMode;
 
+/** Current slide index, set on the items container and read by the transform rules. */
+const SLIDE_VAR = '--ngu-slide';
+/** Number of items skipped before the rendered window, read by the virtual spacer. */
+const OFFSET_VAR = '--ngu-offset';
+let customPropertiesRegistered = false;
+
+/**
+ * Registers the custom properties as non-inherited, so updating them doesn't restyle every item
+ * in the container. Done from JS when the first carousel is created, before any items exist:
+ * an `@property` rule added to a stylesheet later restyles the whole document.
+ */
+function registerCustomProperties() {
+  if (customPropertiesRegistered || typeof CSS === 'undefined' || !CSS.registerProperty) return;
+  customPropertiesRegistered = true;
+  for (const name of [SLIDE_VAR, OFFSET_VAR]) {
+    try {
+      CSS.registerProperty({ name, syntax: '<number>', inherits: false, initialValue: '0' });
+    } catch {
+      // Already registered (e.g. by another copy of the library).
+    }
+  }
+}
+
 @Component({
   selector: 'ngu-carousel',
   templateUrl: 'ngu-carousel.component.html',
@@ -81,6 +105,14 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   private _cdr = inject(ChangeDetectorRef);
   private _injector = inject(Injector);
   private _storeCarouselDataScheduled = false;
+  /** Latest data as an array; avoids re-materialising the data source on every move. */
+  private _data: T[] = [];
+  /** Index in `_data` of the first rendered item (non-zero only with `virtual`). */
+  private _windowStart = 0;
+  /** Whether the transform rules need (re)writing for the current config. */
+  private _transformCssStale = true;
+  /** `_windowStart` for the template, so a newly rendered spacer starts at the right offset. */
+  protected readonly _windowOffset = signal(0);
   /** Public property that may be accessed outside of the component. */
   readonly activePoint = signal(0);
   readonly pointNumbers = signal<number[]>([]);
@@ -101,6 +133,9 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   readonly carouselMain1 = viewChild.required('ngucarousel', { read: ElementRef });
   readonly _nguItemsContainer = viewChild.required('nguItemsContainer', { read: ElementRef });
   readonly _touchContainer = viewChild.required('touchContainer', { read: ElementRef });
+  private readonly _virtualSpacer = viewChild('virtualSpacer', { read: ElementRef });
+  /** Whether only a window of the items is rendered; see `NguCarouselConfig.virtual`. */
+  protected readonly _virtual = computed(() => !!this.inputs()?.virtual?.enabled);
 
   private _arrayChanges: IterableChanges<T> | null = null;
 
@@ -148,11 +183,12 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   constructor() {
     super();
+    if (this._isBrowser) registerCustomProperties();
     // Inputs are not bound yet in the constructor, so resolve `trackBy` lazily on every diff.
     // Reading it here directly would always fall back to identity tracking.
     this._dataDiffer = this._differs
       .find([])
-      .create((index: number, item: T) => this._trackByFn()(index, item))!;
+      .create((index: number, item: T) => this._trackByFn()(index + this._windowStart, item))!;
 
     afterNextRender({
       earlyRead: () => true,
@@ -215,46 +251,81 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   }
 
   private _checkChanges(data: NguCarouselDataSource<T, U>) {
-    // if (this.ngu_dirty) {
-    //   this.ngu_dirty = false;
-    //   const dataStream = this.dataSource;
-    //   if (!this._arrayChanges && !!dataStream) {
-    //     this._dataDiffer = this._differs
-    //       .find(dataStream)
-    //       .create((index: number, item: any) => this._trackByFn()(index, item))!;
-    //   }
-    // }
-    // if (this._dataDiffer) {
-    //   this._arrayChanges =
-    //     this._markedForCheck && this._arrayChanges
-    //       ? this._arrayChanges
-    //       : this._dataDiffer.diff(this.dataSource)!;
-    //   if (this._arrayChanges) {
-    //     this.renderNodeChanges(Array.from(this.dataSource()));
-    //   }
-    // }
-    this._arrayChanges = this._dataDiffer.diff(data);
-    if (this._arrayChanges) {
-      this.renderNodeChanges(Array.from(data as any));
+    this._data = Array.from(data as any);
+    if (this._renderWindow(this.currentSlide)) {
+      this._scheduleStoreCarouselData();
     }
   }
 
-  private renderNodeChanges(data: any[]) {
+  /**
+   * Range of item indexes to render for a given slide. Everything unless `virtual` is enabled, in
+   * which case only the visible items plus `buffer` on each side are rendered.
+   */
+  private _windowFor(slide: number): [start: number, end: number] {
+    const length = this._data.length;
+    const virtual = this.inputs()?.virtual;
+    if (!virtual?.enabled) return [0, length];
+
+    const grid = this.inputs().grid;
+    // Before the first measurement `items` isn't known yet; assume the largest grid value.
+    const visible =
+      this.items > 0 && isFinite(this.items)
+        ? this.items
+        : Math.max(1, ...[grid.xs, grid.sm, grid.md, grid.lg, grid.xl ?? 0].filter(v => v > 0));
+    const buffer = Math.max(0, virtual.buffer ?? Math.max(visible, this.slideItems));
+    const start = Math.min(Math.max(0, slide - buffer), length);
+    const end = Math.min(length, Math.max(start, slide + visible + buffer));
+    return [start, end];
+  }
+
+  /**
+   * Diffs the items in the window for `slide` against the rendered views and applies the changes.
+   * Returns whether anything changed.
+   */
+  private _renderWindow(slide: number): boolean {
+    const [start, end] = this._windowFor(slide);
+    const windowData =
+      start === 0 && end === this._data.length ? this._data : this._data.slice(start, end);
+    this._windowStart = start;
+    this._arrayChanges = this._dataDiffer.diff(windowData);
+    this._windowOffset.set(start);
+    // Also set it right away so the spacer and the items change in the same frame.
+    this._setOffsetVar(start);
+    if (!this._arrayChanges) return false;
+    this.renderNodeChanges(windowData, start);
+    return true;
+  }
+
+  /** Re-renders the virtual window after the current slide or the visible item count changed. */
+  private _updateVirtualWindow(slide = this.currentSlide) {
+    // Runs outside of data changes (moves, resizes), so the new views need a change detection pass.
+    if ((this.inputs()?.virtual?.enabled || this._windowStart !== 0) && this._renderWindow(slide)) {
+      this._cdr.markForCheck();
+    }
+  }
+
+  private _setOffsetVar(start: number) {
+    const spacer = this._virtualSpacer()?.nativeElement;
+    if (spacer) {
+      this._renderer.setStyle(spacer, OFFSET_VAR, String(start), RendererStyleFlags2.DashCase);
+    }
+  }
+
+  private renderNodeChanges(data: any[], offset = 0) {
     if (!this._arrayChanges) return;
     this.isLast.set(this._pointIndex === this.currentSlide);
     const viewContainer = this._nodeOutlet().viewContainer;
-    // this._markedForCheck = false;
     this._arrayChanges.forEachOperation(
       (
         item: IterableChangeRecord<any>,
         adjustedPreviousIndex: number | null,
         currentIndex: number | null
       ) => {
-        const node = this._getNodeDef(data[currentIndex!], currentIndex!);
+        const node = this._getNodeDef(data[currentIndex!], currentIndex! + offset);
         if (node?.template) {
           if (item.previousIndex == null) {
             const context = new NguCarouselOutletContext<any>(data[currentIndex!]);
-            context.index = currentIndex!;
+            context.index = currentIndex! + offset;
             viewContainer.createEmbeddedView(node.template, context, currentIndex!);
           } else if (currentIndex == null) {
             viewContainer.remove(adjustedPreviousIndex!);
@@ -271,8 +342,6 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       viewRef.context.$implicit = record.item;
     });
     this._updateItemIndexContext();
-
-    this._scheduleStoreCarouselData();
   }
 
   /**
@@ -307,15 +376,18 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
    */
   private _updateItemIndexContext() {
     const viewContainer = this._nodeOutlet().viewContainer;
-    for (let renderIndex = 0, count = viewContainer.length; renderIndex < count; renderIndex++) {
+    const count = this._data.length;
+    const offset = this._windowStart;
+    for (let renderIndex = 0; renderIndex < viewContainer.length; renderIndex++) {
+      const index = renderIndex + offset;
       const viewRef = viewContainer.get(renderIndex) as any;
       const context = viewRef.context as any;
       context.count = count;
-      context.first = renderIndex === 0;
-      context.last = renderIndex === count - 1;
-      context.even = renderIndex % 2 === 0;
+      context.first = index === 0;
+      context.last = index === count - 1;
+      context.even = index % 2 === 0;
       context.odd = !context.even;
-      context.index = renderIndex;
+      context.index = index;
     }
   }
 
@@ -360,11 +432,14 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   /** Recompute sizing, pagination and the current position for a new config. */
   private _onConfigChange() {
     this._inputValidation();
-    const maxSlide = Math.max(Array.from(this.dataSource()).length - this.items, 0);
+    const maxSlide = Math.max(this._data.length - this.items, 0);
     this.currentSlide = Math.min(this.currentSlide, maxSlide);
     this._setStyle(this._nguItemsContainer().nativeElement, 'transition', '');
+    this._transformCssStale = true;
     this._transformStyle(this.currentSlide);
     this._carouselPoint();
+    // `virtual` may have been switched on or off.
+    this._renderWindow(this.currentSlide);
     this._cdr.markForCheck();
   }
 
@@ -526,19 +601,20 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     this.load = inputs.load! >= this.slideItems ? inputs.load! : this.slideItems;
     this.speed = inputs.speed && inputs.speed > -1 ? inputs.speed : 400;
     this._carouselPoint();
+    this._updateVirtualWindow();
   }
 
   /** Used to reset the carousel */
   public reset(withoutAnimation?: boolean): void {
     withoutAnimation && (this._withAnimation = false);
-    this._carouselCssNode.textContent = '';
+    this._setSlideVar(0);
     this.moveTo(0);
     this._carouselPoint();
   }
 
   /** Init carousel point */
   private _carouselPoint(): void {
-    const Nos = Array.from(this.dataSource()).length - (this.items - this.slideItems);
+    const Nos = this._data.length - (this.items - this.slideItems);
     this._pointIndex = Math.ceil(Nos / this.slideItems);
     const pointers: number[] = [];
 
@@ -582,7 +658,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
           break;
         case this._pointIndex - 1:
           this._btnBoolean(0, 1);
-          slideremains = Array.from(this.dataSource()).length - this.items;
+          slideremains = this._data.length - this.items;
           break;
         default:
           this._btnBoolean(0, 0);
@@ -677,6 +753,18 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     this.RTL &&
       !this.vertical.enabled &&
       this._renderer.addClass(this._host.nativeElement, 'ngurtl');
+    if (inputs.virtual?.enabled) {
+      // The spacer stands in for the items before the rendered window, so it is as wide (or tall)
+      // as `--ngu-offset` items.
+      itemStyle += this._perBreakpoint(grid => {
+        const mobileXs = grid === 'xs' && inputs.type === 'mobile' && !this.vertical.enabled;
+        const size =
+          this.type === 'responsive' && !this.vertical.enabled
+            ? `${(mobileXs ? 95 : 100) / inputs.grid[grid]!}%`
+            : `${this._slideStep(grid)}px`;
+        return `${this._styleid} > .ngu-virtual-spacer { flex: 0 0 calc(var(${OFFSET_VAR}, 0) * ${size}); }`;
+      });
+    }
     if (this._carouselSizeNode) {
       this._carouselSizeNode.textContent = `${dism} ${itemStyle}`;
     } else {
@@ -700,7 +788,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       const MoveSlide = currentSlideD + this.slideItems;
       this._btnBoolean(0, 1);
       if (this.currentSlide === 0) {
-        currentSlide = Array.from(this.dataSource()).length - this.items;
+        currentSlide = this._data.length - this.items;
         itemSpeed = 400;
         this._btnBoolean(0, 1);
       } else if (this.slideItems >= MoveSlide) {
@@ -717,11 +805,8 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       }
       this._carouselScrollTwo(Btn, currentSlide, itemSpeed);
     } else if (Btn === 1 && ((!this.loop && !this.isLast()) || this.loop)) {
-      if (
-        Array.from(this.dataSource()).length <= this.currentSlide + this.items + this.slideItems &&
-        !this.isLast()
-      ) {
-        currentSlide = Array.from(this.dataSource()).length - this.items;
+      if (this._data.length <= this.currentSlide + this.items + this.slideItems && !this.isLast()) {
+        currentSlide = this._data.length - this.items;
         this._btnBoolean(0, 1);
       } else if (this.isLast()) {
         currentSlide = 0;
@@ -749,6 +834,9 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       itemSpeed = somt < 200 ? 200 : somt;
       this.dexVal = 0;
     }
+    // Render the destination items before the move. The window keeps `buffer` items on each side
+    // of it, which covers the items scrolling out of view for regular prev/next moves.
+    this._updateVirtualWindow(currentSlide);
     if (this._withAnimation) {
       this._setStyle(
         this._nguItemsContainer().nativeElement,
@@ -767,7 +855,7 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       this._setStyle(this._nguItemsContainer().nativeElement, 'transition', ``);
     }
 
-    this.itemLength = Array.from(this.dataSource()).length;
+    this.itemLength = this._data.length;
     this._transformStyle(currentSlide);
     this.currentSlide = currentSlide;
     this.onMove.emit(this);
@@ -782,45 +870,77 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     this.isLast.set(!!last);
   }
 
-  private _transformString(grid: keyof Transfrom, slide: number): string {
-    let collect = '';
-    collect += `${this._styleid} { transform: translate3d(`;
+  /** Distance (in % for responsive, px for vertical/fixed) the carousel moves per slide. */
+  private _slideStep(grid: keyof Transfrom): number {
+    const inputs = this.inputs();
+    if (this.type !== 'responsive') return inputs.grid.all;
+    return this.vertical.enabled
+      ? this.vertical.height / inputs.grid[grid]!
+      : 100 / inputs.grid[grid]!;
+  }
 
-    if (this.vertical.enabled) {
-      this.transform[grid] = (this.vertical.height / this.inputs().grid[grid]!) * slide;
-      collect += `0, -${this.transform[grid]}px, 0`;
-    } else {
-      this.transform[grid] = (100 / this.inputs().grid[grid]!) * slide;
-      collect += `${this._directionSymbol}${this.transform[grid]}%, 0, 0`;
-    }
-    collect += `); }`;
-    return collect;
+  /** Wraps a per-breakpoint rule in the same media queries used for item sizing. */
+  private _perBreakpoint(rule: (grid: keyof Transfrom) => string): string {
+    if (this.type !== 'responsive') return rule('all');
+    const breakpoints = this.inputs().gridBreakpoints;
+    return `@media (max-width: ${breakpoints?.sm! - 1}px) {${rule('xs')}}
+      @media (min-width: ${breakpoints?.sm}px) {${rule('sm')}}
+      @media (min-width: ${breakpoints?.md}px) {${rule('md')}}
+      @media (min-width: ${breakpoints?.lg}px) {${rule('lg')}}
+      @media (min-width: ${breakpoints?.xl}px) {${rule('xl')}}`;
+  }
+
+  /**
+   * Writes the transform rules once per config. They read the current slide from the
+   * `--ngu-slide` custom property on the items container, so moving only updates that property.
+   * Rewriting the stylesheet on every move made the browser recalculate the style of every item,
+   * which with thousands of items cost several milliseconds per slide. See
+   * `registerCustomProperties` for why changing the property doesn't restyle the items either.
+   */
+  private _writeTransformCss(): void {
+    const unit = this.type === 'responsive' && !this.vertical.enabled ? '%' : 'px';
+    const vertical = this.type === 'responsive' && this.vertical.enabled;
+    const sign = vertical || this._directionSymbol === '-' ? -1 : 1;
+    const transforms = this._perBreakpoint(grid => {
+      const offset = `calc(var(${SLIDE_VAR}, 0) * ${sign * this._slideStep(grid)}${unit})`;
+      return `${this._styleid} { transform: translate3d(${
+        vertical ? `0, ${offset}, 0` : `${offset}, 0, 0`
+      }); }`;
+    });
+    this._carouselCssNode.textContent = transforms;
   }
 
   /** set the transform style to scroll the carousel  */
   private _transformStyle(slide: number): void {
-    let slideCss = '';
-    if (this.type === 'responsive') {
-      const breakpoints = this.inputs().gridBreakpoints;
-      slideCss = `@media (max-width: ${breakpoints?.sm! - 1}px) {${this._transformString(
-        'xs',
-        slide
-      )}}
-      @media (min-width: ${breakpoints?.sm}px) {${this._transformString('sm', slide)} }
-      @media (min-width: ${breakpoints?.md}px) {${this._transformString('md', slide)} }
-      @media (min-width: ${breakpoints?.lg}px) {${this._transformString('lg', slide)} }
-      @media (min-width: ${breakpoints?.xl}px) {${this._transformString('xl', slide)} }`;
-    } else {
-      this.transform.all = this.inputs().grid.all * slide;
-      slideCss = `${this._styleid} { transform: translate3d(${this._directionSymbol}${this.transform.all}px, 0, 0);`;
+    // Written on the first move rather than at init: a transform on a container with thousands of
+    // items makes the first render noticeably slower, and slide 0 needs no transform.
+    if (this._transformCssStale) {
+      this._writeTransformCss();
+      this._transformCssStale = false;
     }
-    this._carouselCssNode.textContent = slideCss;
+    if (this.type === 'responsive') {
+      for (const grid of ['xs', 'sm', 'md', 'lg', 'xl'] as const) {
+        this.transform[grid] = this._slideStep(grid) * slide;
+      }
+    } else {
+      this.transform.all = this._slideStep('all') * slide;
+    }
+    this._setSlideVar(slide);
+  }
+
+  private _setSlideVar(slide: number): void {
+    this._renderer.setStyle(
+      this._nguItemsContainer().nativeElement,
+      SLIDE_VAR,
+      String(slide),
+      RendererStyleFlags2.DashCase
+    );
   }
 
   /** this will trigger the carousel to load the items */
   private _carouselLoadTrigger(): void {
     if (typeof this.inputs().load === 'number') {
-      Array.from(this.dataSource()).length - this.load <= this.currentSlide + this.items &&
+      this._data.length - this.load <= this.currentSlide + this.items &&
         this.carouselLoad.emit(this.currentSlide);
     }
   }
@@ -899,40 +1019,33 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
     speed: number,
     length: number
   ): void {
-    const viewContainer = this._nodeOutlet().viewContainer;
-
     let val = length < 5 ? length : 5;
     val = val === 1 ? 3 : val;
-    const collectedIndexes: number[] = [];
+    const animated: any[] = [];
+    const animate = (index: number, sign: number) => {
+      val = val * 2;
+      // Item indexes are positions in the data; with `virtual` the views start at `_windowStart`.
+      const context = (this._nodeOutlet().viewContainer.get(index - this._windowStart) as any)
+        ?.context;
+      if (context) {
+        context.animate = { value: true, params: { distance: sign * val } };
+        animated.push(context);
+      }
+    };
 
     if (direction === 1) {
-      for (let i = start - 1; i < end; i++) {
-        collectedIndexes.push(i);
-        val = val * 2;
-        const viewRef = viewContainer.get(i) as any;
-        const context = viewRef.context as any;
-        context.animate = { value: true, params: { distance: val } };
-      }
+      for (let i = start - 1; i < end; i++) animate(i, 1);
     } else {
-      for (let i = end - 1; i >= start - 1; i--) {
-        collectedIndexes.push(i);
-        val = val * 2;
-        const viewRef = viewContainer.get(i) as any;
-        const context = viewRef.context as any;
-        context.animate = { value: true, params: { distance: -val } };
-      }
+      for (let i = end - 1; i >= start - 1; i--) animate(i, -1);
     }
 
     timer(speed * 0.7)
       .pipe(takeUntil(this._destroy$))
-      .subscribe(() => this._removeAnimations(collectedIndexes));
+      .subscribe(() => this._removeAnimations(animated));
   }
 
-  private _removeAnimations(collectedIndexes: number[]) {
-    const viewContainer = this._nodeOutlet().viewContainer;
-    collectedIndexes.forEach(i => {
-      const viewRef = viewContainer.get(i) as any;
-      const context = viewRef.context as any;
+  private _removeAnimations(contexts: any[]) {
+    contexts.forEach(context => {
       context.animate = { value: false, params: { distance: 0 } };
     });
     this._cdr.markForCheck();

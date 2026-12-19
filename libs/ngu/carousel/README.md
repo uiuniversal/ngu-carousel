@@ -232,6 +232,12 @@ export class NguCarouselConfig {
   button?: NguButton;
   vertical?: Vertical;
   velocity?: number;
+  virtual?: Virtual;
+}
+
+export interface Virtual {
+  enabled: boolean;
+  buffer?: number;
 }
 
 export class Grid {
@@ -270,6 +276,8 @@ export type Animate = 'lazy';
 | `RTL`                     | boolean      | optional | This option enables the `rtl` direction and acts as rtl. By default it is set to `ltr`                                                                                                                                             |
 | `vertical.enabled`        | boolean      | optional | This option enables the `vertical` direction                                                                                                                                                                                       |
 | `vertical.height`         | number       | optional | This option is used to set the height of the carousel                                                                                                                                                                              |
+| `virtual.enabled`         | boolean      | optional | Renders only the visible items plus a buffer instead of every item. Use it for carousels with thousands of items. See [Large data sets](#large-data-sets).                                                                         |
+| `virtual.buffer`          | number       | optional | Items rendered on each side of the visible ones when `virtual` is enabled. Defaults to the number of visible items (or `slide`, if larger).                                                                                        |
 
 ### Custom CSS for Point
 
@@ -294,6 +302,31 @@ This is HTML I'm using in the carousel. Add your own CSS according to this eleme
 - `inputs` is an `Input` and It accepts `NguCarouselConfig`.
 - `onMove` is an `Output` which triggered on every slide before start and it will emit `$event` as `NguCarouselStore` object.
 - `carouselLoad` is an `Output` which triggered when slide reaches the end on items based on inputs `load`.
+
+## Large data sets
+
+With `virtual: { enabled: true }` the carousel renders only the visible items plus a buffer on
+each side, and swaps them as you move. With thousands of items this keeps the first render and
+data updates fast, because the browser no longer creates and lays out every item.
+
+```ts
+config: NguCarouselConfig = {
+  grid: { xs: 1, sm: 2, md: 4, lg: 5, all: 0 },
+  slide: 5,
+  virtual: { enabled: true }
+};
+```
+
+Pass a `trackBy` function so refreshed data reuses the rendered items instead of recreating them.
+
+Things to know when `virtual` is enabled:
+
+- Items outside the window are not in the DOM. Don't rely on querying them, on CSS like
+  `:nth-child`, or on them being in server-rendered HTML.
+- A `.ngu-virtual-spacer` element is rendered before the items to keep their positions.
+- Jumping far (for example via the points or when `loop` wraps around) moves past empty space;
+  the destination items are rendered before the slide starts.
+- Touch drags can reveal at most `buffer` items beyond the visible ones.
 
 ## Accessibility
 
