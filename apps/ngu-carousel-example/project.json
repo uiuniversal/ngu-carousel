@@ -5,9 +5,6 @@
   "sourceRoot": "apps/ngu-carousel-example/src",
   "prefix": "app",
   "generators": {
-    "@schematics/angular:component": {
-      "style": "scss"
-    },
     "@schematics/angular:application": {
       "strict": true
     }
