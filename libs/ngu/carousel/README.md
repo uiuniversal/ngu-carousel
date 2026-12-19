@@ -88,10 +88,10 @@ import { NguCarouselConfig } from '@ngu/carousel';
 @Component({
   selector: 'sample',
   template: `
-    <ngu-carousel #myCarousel [inputs]="carouselTile" [dataSource]="carouselTileItems">
+    <ngu-carousel aria-label="Featured items" #myCarousel [inputs]="carouselTile" [dataSource]="carouselTileItems">
   <ngu-tile *nguCarouselDef="let item; let i = index">
 
-    <ngu-carousel #myCarousel [inputs]="carouselTile" (carouselLoad)="carouselTileLoad(i)" [dataSource]="carouselTiles[i]">
+    <ngu-carousel aria-label="Featured items" #myCarousel [inputs]="carouselTile" (carouselLoad)="carouselTileLoad(i)" [dataSource]="carouselTiles[i]">
       <ngu-tile *nguCarouselDef="let item; let j = index">
         <div class="tile" [style.background]="'url(' + item + ')'" style="min-height: 200px">
           <h1>{{j}}</h1>
@@ -282,13 +282,34 @@ export type Animate = 'lazy';
 This is HTML I'm using in the carousel. Add your own CSS according to this elements in `pointStyles`. check below guide for more details.
 
 ```html
-<ngu-carousel [inputs]="carouselBanner" (onMove)="onmoveFn($event)" (carouselLoad)="loadItemsFn()">
+<ngu-carousel
+  aria-label="Featured items"
+  [inputs]="carouselBanner"
+  (onMove)="onmoveFn($event)"
+  (carouselLoad)="loadItemsFn()"
+>
 </ngu-carousel>
 ```
 
 - `inputs` is an `Input` and It accepts `NguCarouselConfig`.
 - `onMove` is an `Output` which triggered on every slide before start and it will emit `$event` as `NguCarouselStore` object.
 - `carouselLoad` is an `Output` which triggered when slide reaches the end on items based on inputs `load`.
+
+## Accessibility
+
+`<ngu-carousel>` renders with `role="region"` and `aria-roledescription="carousel"`, and
+`ngu-item` / `ngu-tile` render as slides (`role="group"`, `aria-roledescription="slide"`).
+Give every carousel a meaningful accessible name with `aria-label` or `aria-labelledby`;
+a region without a name is not exposed as a landmark to assistive technology.
+
+```html
+<h2 id="featured-heading">Featured products</h2>
+<ngu-carousel aria-labelledby="featured-heading" [inputs]="config" [dataSource]="items">
+  ...
+</ngu-carousel>
+```
+
+Use a native `<button>` with a text or `aria-label` name for the previous and next controls.
 
 # Getstarted guide
 
@@ -301,7 +322,7 @@ import { NguCarousel, NguCarouselStore } from '@ngu/carousel';
 @Component({
   selector: 'app-carousel',
   template: `
-    <ngu-carousel [inputs]="carouselBanner" (onMove)="onmoveFn($event)">
+    <ngu-carousel aria-label="Featured items" [inputs]="carouselBanner" (onMove)="onmoveFn($event)">
       <ngu-item NguCarouselItem class="bannerStyle">
         <h1>1</h1>
       </ngu-item>
@@ -387,7 +408,7 @@ import { NguCarousel, NguCarouselConfig } from '@ngu/carousel';
 @Component({
   selector: 'app-carousel',
   template: `
-    <ngu-carousel [inputs]="carouselBanner" (onMove)="onmoveFn($event)">
+    <ngu-carousel aria-label="Featured items" [inputs]="carouselBanner" (onMove)="onmoveFn($event)">
       <ngu-item NguCarouselItem class="bannerStyle">
         <h1>1</h1>
       </ngu-item>
@@ -500,7 +521,7 @@ import { NguCarousel, NguCarouselConfig } from '@ngu/carousel';
 @Component({
   selector: 'app-carousel',
   template: `
-    <ngu-carousel #carousel
+    <ngu-carousel aria-label="Featured items" #carousel
       [inputs]="carouselTile"
       (carouselLoad)="carouselTileLoad($event)">
 
@@ -611,7 +632,7 @@ import { NguCarousel } from '@ngu/carousel';
 @Component({
   selector: 'app-carousel',
   template: `
-    <ngu-carousel
+    <ngu-carousel aria-label="Featured items"
       [inputs]="carouselTile"
       (carouselLoad)="carouselTileLoad($event)">
 

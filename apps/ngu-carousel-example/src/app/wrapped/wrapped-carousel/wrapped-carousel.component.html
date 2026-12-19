@@ -1,7 +1,12 @@
 @if (items().length) {
   <div class="wrapped-carosuel">
     <h2>Wrapped Carousel</h2>
-    <ngu-carousel #myCarousel [inputs]="config" [dataSource]="items()">
+    <ngu-carousel
+      aria-label="Wrapped carousel"
+      #myCarousel
+      [inputs]="config"
+      [dataSource]="items()"
+    >
       <button NguCarouselPrev class="leftRs" [style.opacity]="myCarousel.isFirst() ? 0.5 : 1">
         &lt;
       </button>
