@@ -22,7 +22,8 @@ import {
   signal,
   untracked,
   ChangeDetectorRef,
-  afterNextRender
+  afterNextRender,
+  Injector
 } from '@angular/core';
 import { EMPTY, Subject, fromEvent, interval, merge, timer } from 'rxjs';
 import { debounceTime, filter, map, startWith, switchMap, takeUntil } from 'rxjs/operators';
@@ -78,6 +79,8 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
   private _nguWindowScrollListener = inject(NguWindowScrollListener);
   private _nguCarouselHammerManager = inject(NguCarouselHammerManager);
   private _cdr = inject(ChangeDetectorRef);
+  private _injector = inject(Injector);
+  private _storeCarouselDataScheduled = false;
   /** Public property that may be accessed outside of the component. */
   readonly activePoint = signal(0);
   readonly pointNumbers = signal<number[]>([]);
@@ -145,7 +148,11 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
 
   constructor() {
     super();
-    this._dataDiffer = this._differs.find([]).create(this._trackByFn())!;
+    // Inputs are not bound yet in the constructor, so resolve `trackBy` lazily on every diff.
+    // Reading it here directly would always fall back to identity tracking.
+    this._dataDiffer = this._differs
+      .find([])
+      .create((index: number, item: T) => this._trackByFn()(index, item))!;
 
     afterNextRender({
       earlyRead: () => true,
@@ -258,11 +265,40 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
         }
       }
     );
+    // Views kept by `trackBy` but backed by a new item object need their data refreshed.
+    this._arrayChanges.forEachIdentityChange((record: IterableChangeRecord<any>) => {
+      const viewRef = viewContainer.get(record.currentIndex!) as any;
+      viewRef.context.$implicit = record.item;
+    });
     this._updateItemIndexContext();
 
-    if (this._host.nativeElement) {
+    this._scheduleStoreCarouselData();
+  }
+
+  /**
+   * `_storeCarouselData` reads layout (`offsetWidth`). Calling it right after the views are
+   * created forces a synchronous layout of every item before their bindings are rendered, and the
+   * browser then lays them out again after change detection. With thousands of items that double
+   * layout dominates the cost of a data change, so measure once after the next render instead and
+   * coalesce multiple data changes into a single measurement.
+   */
+  private _scheduleStoreCarouselData() {
+    if (!this._isBrowser) {
+      // Render hooks don't run on the server; there's no layout cost there anyway.
       this._storeCarouselData();
+      return;
     }
+    if (this._storeCarouselDataScheduled) return;
+    this._storeCarouselDataScheduled = true;
+    afterNextRender(
+      {
+        write: () => {
+          this._storeCarouselDataScheduled = false;
+          this._storeCarouselData();
+        }
+      },
+      { injector: this._injector }
+    );
   }
 
   /**

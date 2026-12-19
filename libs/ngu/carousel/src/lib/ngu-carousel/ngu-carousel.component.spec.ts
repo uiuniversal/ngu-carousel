@@ -68,6 +68,13 @@ describe('NguCarousel', () => {
     expect(fixture.componentInstance.carousel().pointNumbers().length).toBe(2);
   });
 
+  it('updates pagination when items are appended', async () => {
+    fixture.componentInstance.items.update(v => [...v, ...v.map(i => `${i}-more`)]);
+    await fixture.whenStable();
+    expect(carouselEl().querySelectorAll('.item').length).toBe(20);
+    expect(fixture.componentInstance.carousel().pointNumbers().length).toBe(4);
+  });
+
   // https://github.com/uiuniversal/ngu-carousel/issues/521
   describe('when the inputs config changes', () => {
     beforeEach(async () => {
@@ -103,5 +110,51 @@ describe('NguCarousel', () => {
       expect(css).toContain('translate3d(-100%, 0, 0)');
       expect(fixture.componentInstance.carousel().activePoint()).toBe(1);
     });
+  });
+});
+
+interface Row {
+  id: number;
+  label: string;
+}
+
+@Component({
+  imports: [NguCarousel, NguCarouselDefDirective, NguItemComponent],
+  styles: ':host { display: block; width: 1000px; }',
+  template: `
+    <ngu-carousel [inputs]="config" [dataSource]="items()" [trackBy]="trackById">
+      <ngu-item *nguCarouselDef="let item">{{ item.label }}</ngu-item>
+    </ngu-carousel>
+  `
+})
+class TrackByHostComponent {
+  readonly items = signal<Row[]>(Array.from({ length: 10 }, (_, id) => ({ id, label: `a-${id}` })));
+  readonly trackById = (_: number, row: Row) => row.id;
+  readonly config: NguCarouselConfig = {
+    grid: { xs: 5, sm: 5, md: 5, lg: 5, all: 0 },
+    speed: 0
+  };
+}
+
+describe('NguCarousel trackBy', () => {
+  it('reuses item views for new objects with the same id and renders the new data', async () => {
+    await TestBed.configureTestingModule({ imports: [TrackByHostComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(TrackByHostComponent);
+    fixture.autoDetectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(host);
+    await fixture.whenStable();
+
+    const before = Array.from(host.querySelectorAll('.item'));
+    fixture.componentInstance.items.update(rows => rows.map(r => ({ ...r, label: `b-${r.id}` })));
+    await fixture.whenStable();
+    const after = Array.from(host.querySelectorAll('.item'));
+
+    expect(after.length).toBe(10);
+    after.forEach((el, i) => expect(el).toBe(before[i]));
+    expect(after.map(el => el.textContent!.trim())).toEqual(
+      Array.from({ length: 10 }, (_, i) => `b-${i}`)
+    );
+    host.remove();
   });
 });
