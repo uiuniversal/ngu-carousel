@@ -4,11 +4,16 @@ on:
   schedule:
     - cron: '0 10 * * 5' # Scheduled to run every Friday at 12pm CET
 
+permissions: {}
+
 jobs:
   stale-issue-handler:
     runs-on: ubuntu-latest
+    permissions:
+      issues: write # label and close stale issues
+      pull-requests: write # label and close stale PRs
+      actions: write # let actions/stale clear its saved state cache
     steps:
-      - uses: actions/checkout@v2
       - name: Mark and close stale issues
         uses: actions/stale@v9
         with:
