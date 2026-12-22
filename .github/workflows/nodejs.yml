@@ -8,6 +8,7 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  workflow_call: # reused by release.yml to run the same checks on the release tag
 
 permissions:
   contents: read

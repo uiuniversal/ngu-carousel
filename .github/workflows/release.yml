@@ -1,110 +1,151 @@
-# Stages @ngu/carousel on npm when a GitHub release is published.
+# Publishes @ngu/carousel to npm from a release tag like v22.1.2 (or 22.1.2) on master.
+# The "Prepare release" workflow (the Release button) makes the tag and starts this on it;
+# a maintainer can also push a tag by hand.
 #
-# Uses npm trusted publishing (OIDC) with staged publishing: no NPM_TOKEN secret
-# is needed, npm attaches a provenance attestation automatically, and CI can only
-# stage the package. A maintainer approves it with 2FA before it goes live.
-# One-time setup on npmjs.com (allowed actions: npm stage publish):
+# Publishing uses npm trusted publishing (OIDC): npmjs.com trusts only this workflow in the
+# "npm-release" environment, so there is no npm token to store or leak, and npm attaches a
+# provenance attestation automatically. The package is published directly (no staging), so
+# no npm-side approval is needed.
+# One-time setup on npmjs.com (allowed actions: npm publish):
 #   Package @ngu/carousel → Settings → Trusted Publisher → GitHub Actions
 #     Organization or user: uiuniversal
 #     Repository:           ngu-carousel
 #     Workflow filename:    release.yml
 #     Environment name:     npm-release
 #
-# The job runs in the "npm-release" GitHub environment, which only
-# @santoshyadavdev can approve. Nothing is built or staged until they approve
-# the run, and the staged package still needs an npm owner's 2FA approval.
+# The publish job runs in the "npm-release" GitHub environment. Remove its required
+# reviewers in Settings → Environments for fully unattended releases, or keep them for a
+# one-click approval per release.
 #
 # To release:
 #   1. Bump "version" in libs/ngu/carousel/package.json and merge to master.
-#   2. Create a GitHub release whose tag is that version (e.g. 21.0.1 or v21.0.1).
-#      Mark it as a pre-release to publish under the "next" dist-tag.
-#   3. Approve the "npm-release" deployment on the workflow run.
-#   4. Approve the staged version on npmjs.com, or run:
-#        npm stage list @ngu/carousel
-#        npm stage approve <stage-id>
+#   2. Run Actions → Prepare release, typing that version. Everything else is automatic:
+#      CI runs on the tag, the package is published, and the GitHub release is created.
+#      A version with a prerelease suffix (e.g. 23.0.0-rc.1) goes to the "next" dist-tag.
 
 name: Release
 
 on:
-  release:
-    types: [published]
-  workflow_dispatch:
-    inputs:
-      dry-run:
-        description: 'Build and run npm stage publish --dry-run without staging'
-        type: boolean
-        default: true
+  push:
+    tags:
+      - 'v[0-9]*.[0-9]*.[0-9]*'
+      - '[0-9]*.[0-9]*.[0-9]*'
+  workflow_dispatch: # started on the tag by prepare-release.yml; a run on a branch stops in verify
 
 permissions:
   contents: read
-  id-token: write # Required for npm trusted publishing (OIDC)
 
+# One release at a time, so an older run can never finish after a newer one. Only tag runs
+# share the group: a dispatch on a branch (refused in verify) gets its own, so it can't
+# displace a release waiting in the queue.
 concurrency:
-  group: release
+  group: ${{ startsWith(github.ref, 'refs/tags/') && 'release' || format('release-refused-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
+  # The same checks as CI (lint, build, tests), on the tagged commit itself.
+  ci:
+    uses: ./.github/workflows/nodejs.yml
+    secrets: inherit
+
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # master and every tag, for the checks below
+      - name: The tag must be on master
+        run: |
+          [[ "$GITHUB_REF" == refs/tags/* ]] || { echo "::error::Run this on a release tag such as v22.1.2, not $GITHUB_REF. To release, use Prepare release."; exit 1; }
+          git fetch --no-tags origin master
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || { echo "::error::$GITHUB_REF_NAME is not on master. Merge the release into master and tag that commit."; exit 1; }
+      - id: version
+        name: Tag must match the package version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          v=$(node -p "require('./libs/ngu/carousel/package.json').version")
+          if [ "$v" != "$tag" ]; then
+            echo "::error file=libs/ngu/carousel/package.json::version $v does not match tag $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+
   publish:
+    needs: [ci, verify]
     runs-on: ubuntu-latest
     environment: npm-release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
     env:
       NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
-      LIB_DIR: libs/ngu/carousel
       DIST_DIR: dist/libs/ngu/carousel
     steps:
       - uses: actions/checkout@v4
-
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 10
-
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
           registry-url: https://registry.npmjs.org
-
-      # Trusted publishing needs npm >= 11.5.1
-      - name: Update npm
-        run: npm install -g npm@latest
-
+      - id: published
+        name: Already published? (re-runs only publish what is missing)
+        env:
+          V: ${{ needs.verify.outputs.version }}
+        run: |
+          # Only npm's "not found" means unpublished; any other failure stops the job instead of publishing blind.
+          if out=$(npm view "@ngu/carousel@$V" version 2>err.txt) && [ "$out" = "$V" ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          elif grep -q E404 err.txt || { [ -z "$out" ] && [ ! -s err.txt ]; }; then
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          else
+            cat err.txt; echo "::error::Could not check whether @ngu/carousel@$V is on npm."; exit 1
+          fi
       # No dependency install scripts in the job that holds release credentials:
       # the library build does not need them.
-      - name: Install dependencies
+      - if: steps.published.outputs.done != 'true'
+        name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Check release tag matches package version
-        if: github.event_name == 'release'
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          PKG_VERSION=$(node -p "require('./$LIB_DIR/package.json').version")
-          if [ "${TAG#v}" != "$PKG_VERSION" ]; then
-            echo "::error::Release tag $TAG does not match $LIB_DIR/package.json version $PKG_VERSION"
-            exit 1
-          fi
-
-      - name: Build
+      - if: steps.published.outputs.done != 'true'
+        name: Build
         run: pnpm exec nx build @ngu/carousel --configuration=production
         env:
           CI: true
-
-      - name: Stage on npm
+      - if: steps.published.outputs.done != 'true'
+        name: Publish (trusted publishing, no token)
         working-directory: ${{ env.DIST_DIR }}
         env:
-          DIST_TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run && '--dry-run' || '' }}
+          V: ${{ needs.verify.outputs.version }}
         run: |
-          set -o pipefail
-          LOG="$RUNNER_TEMP/stage.log"
-          npm stage publish --access public --tag "$DIST_TAG" $DRY_RUN 2>&1 | tee "$LOG"
-          {
-            echo "### @ngu/carousel staged on npm"
-            echo
-            echo 'Approve it on npmjs.com, or run `npm stage list @ngu/carousel` and `npm stage approve <stage-id>`.'
-            echo
-            echo '```'
-            tail -5 "$LOG"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # Trusted publishing needs npm 11.5.1 or later; npm exchanges the job's OIDC token and adds provenance.
+          npm install -g npm@latest
+          # Prereleases go to the "next" dist-tag so `npm install @ngu/carousel` keeps the stable version.
+          case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish --access public --tag "$tag"
+          echo "### @ngu/carousel@$V published to npm (dist-tag: $tag)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Creates the GitHub release once the package is on npm. If the tag was pushed by hand
+  # together with a hand-made GitHub release, this sees it already exists and skips.
+  github-release:
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub release
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub release (generated notes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.verify.outputs.version }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "Release $GITHUB_REF_NAME already exists."; exit 0; fi
+          # The tag must still name the commit this run verified and published. If it was moved meanwhile, stop.
+          tagged=$(git ls-remote origin "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -n1 | cut -f1)
+          [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::$GITHUB_REF_NAME now points at ${tagged:-nothing}, not $GITHUB_SHA, which this run published. Create the GitHub release by hand after checking."; exit 1; }
+          case "$V" in *-*) kind=--prerelease ;; *) kind= ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $kind
