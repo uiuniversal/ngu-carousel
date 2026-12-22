@@ -125,7 +125,8 @@ jobs:
           # Trusted publishing needs npm 11.5.1 or later; npm exchanges the job's OIDC token and adds provenance.
           npm install -g npm@latest
           # Prereleases go to the "next" dist-tag so `npm install @ngu/carousel` keeps the stable version.
-          case "$V" in *-*) tag=next ;; *) tag=latest ;; esac
+          # Build metadata (+...) is stripped first: a "-" inside it does not make a prerelease.
+          case "${V%%+*}" in *-*) tag=next ;; *) tag=latest ;; esac
           npm publish --access public --tag "$tag"
           echo "### @ngu/carousel@$V published to npm (dist-tag: $tag)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -147,5 +148,5 @@ jobs:
           # The tag must still name the commit this run verified and published. If it was moved meanwhile, stop.
           tagged=$(git ls-remote origin "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -n1 | cut -f1)
           [ "$tagged" = "$GITHUB_SHA" ] || { echo "::error::$GITHUB_REF_NAME now points at ${tagged:-nothing}, not $GITHUB_SHA, which this run published. Create the GitHub release by hand after checking."; exit 1; }
-          case "$V" in *-*) kind=--prerelease ;; *) kind= ;; esac
+          case "${V%%+*}" in *-*) kind=--prerelease ;; *) kind= ;; esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $kind
