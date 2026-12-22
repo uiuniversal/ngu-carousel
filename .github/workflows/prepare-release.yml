@@ -1,0 +1,76 @@
+# The Release button: Actions → Prepare release → Run workflow, then type the version (e.g. 22.1.2).
+#
+# master is protected (PRs only), so unlike a pipeline that bumps the version itself, the
+# version bump still lands through a release PR first — the same "chore: release" PRs used
+# today. This workflow then checks that master's libs/ngu/carousel/package.json already has
+# the typed version, tags that commit v<version> and starts the Release workflow on the tag,
+# which runs CI, publishes to npm and creates the GitHub release.
+#
+# To release:
+#   1. Merge a PR bumping "version" in libs/ngu/carousel/package.json.
+#   2. Run this workflow from master, typing the same version.
+
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the v (must match libs/ngu/carousel/package.json on master)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the release tag
+    env:
+      V: ${{ inputs.version }}
+    steps:
+      - name: Only from master
+        run: |
+          [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::Run this from master, not $GITHUB_REF_NAME."; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0 # every tag, for the check below
+      - name: The version is on master and not yet tagged
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null || git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
+            echo "::error::Tag v$V (or $V) already exists."; exit 1
+          fi
+          current=$(node -p "require('./libs/ngu/carousel/package.json').version")
+          [ "$current" = "$V" ] || { echo "::error::master is at $current, not $V. Merge the version bump first, or type the version master has."; exit 1; }
+      - name: Tag master
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git tag "v$V"
+          git push origin "refs/tags/v$V"
+
+  # Its own job, so that if starting Release fails, "Re-run failed jobs" retries only this, on
+  # the tag already pushed. A tag pushed with GITHUB_TOKEN starts no workflow, so start the
+  # Release workflow on the tag ourselves. Its run has the tag as its ref, which the
+  # "npm-release" environment's tag rule allows.
+  start-release:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # start the Release workflow on the tag
+    env:
+      V: ${{ inputs.version }}
+    steps:
+      - name: Start the Release workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "v$V"
+          echo "Release v$V started: see $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release.yml" >> "$GITHUB_STEP_SUMMARY"
