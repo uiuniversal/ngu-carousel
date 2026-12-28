@@ -711,7 +711,9 @@ export class NguCarousel<T, U extends NgIterable<T> = NgIterable<T>>
       this.items = inputs.grid[this.deviceType]!;
       this.itemWidth = this.carouselWidth / this.items;
     } else {
-      this.items = Math.trunc(this.carouselWidth / inputs.grid.all);
+      // A container narrower than one item still shows one item. Zero items would make
+      // `slideItems` zero and the pagination loop below never ends.
+      this.items = Math.max(1, Math.trunc(this.carouselWidth / inputs.grid.all));
       this.itemWidth = inputs.grid.all;
       this.deviceType = 'all';
     }

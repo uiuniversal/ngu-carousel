@@ -449,3 +449,47 @@ describe('NguCarousel with several nguCarouselDef templates', () => {
     el.remove();
   });
 });
+
+@Component({
+  imports: [NguCarousel, NguCarouselDefDirective, NguCarouselNextDirective, NguItemComponent],
+  styles: ':host { display: block; width: 200px; }',
+  template: `
+    <ngu-carousel [inputs]="config" [dataSource]="items">
+      <ngu-item *nguCarouselDef="let item">{{ item }}</ngu-item>
+      <button NguCarouselNext class="next">&gt;</button>
+    </ngu-carousel>
+  `
+})
+class NarrowFixedHostComponent {
+  readonly carousel = viewChild.required(NguCarousel);
+  readonly items = Array.from({ length: 10 }, (_, i) => `item-${i}`);
+  // Items are 300px wide, the container is only 200px (a narrow phone).
+  readonly config: NguCarouselConfig = {
+    grid: { xs: 0, sm: 0, md: 0, lg: 0, all: 300 },
+    speed: 0,
+    point: { visible: true }
+  };
+}
+
+describe('NguCarousel with fixed-width items wider than the container', () => {
+  it('shows one item per page and moves to the next one', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NarrowFixedHostComponent]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NarrowFixedHostComponent);
+    fixture.autoDetectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    document.body.appendChild(host);
+    await fixture.whenStable();
+
+    const carousel = fixture.componentInstance.carousel();
+    expect(host.querySelectorAll('.item').length).toBe(10);
+    expect(carousel.pointNumbers().length).toBe(10);
+    expect(carousel.activePoint()).toBe(0);
+
+    (host.querySelector('.next') as HTMLElement).click();
+    await fixture.whenStable();
+    expect(carousel.activePoint()).toBe(1);
+    host.remove();
+  });
+});
