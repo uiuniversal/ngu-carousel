@@ -1,6 +1,6 @@
 {
   "name": "@ngu/carousel",
-  "version": "22.1.1",
+  "version": "22.1.2",
   "type": "module",
   "exports": {
     ".": "./src/public-api.ts"
